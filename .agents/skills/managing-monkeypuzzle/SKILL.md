@@ -82,6 +82,15 @@ Draft creation fires `before-pr-create.sh` / `after-pr-create.sh`.
 Ready-flip fires `before-pr-ready.sh` / `after-pr-ready.sh`.
 Both pass `MP_PR_NUMBER`, `MP_PR_URL`, `MP_PR_BASE_BRANCH` in env.
 
+**mp does not own the review gate.** Ready is a separate command so that
+whatever a project requires before review happens between `pr create` and
+`pr ready`. Satisfy that gate, then flip. What it consists of belongs to the
+project's workflow docs: an approving human, a green CI run, a reviewer's
+verdict, or nothing at all. A project that wants it enforced rather than
+remembered puts the check in `before-pr-ready.sh`, which aborts the flip on a
+non-zero exit. mp never advances an existing draft by itself, though note that
+`mp pr create` opens a non-draft PR unless you pass `--draft`.
+
 ## Hooks
 
 Drop executable scripts in `.monkeypuzzle/hooks/`:
@@ -128,9 +137,8 @@ mp history --json --event 'pr.*' --since 24h
 mp project list --json               # what mp knows about
 ```
 
-`mp wait --timeout 5m` blocks until no agent is working, but it is per-repo,
-not cross-project: it fails outside a git repo and only sees the pieces of the
-one you are in.
+`mp wait --timeout 5m` blocks until no agent is working. It works per repo, so
+it fails outside a git repo and only sees the pieces of the one you are in.
 
 ## Remote projects
 
@@ -197,9 +205,11 @@ a restart or a compacted context, before guessing at the task. Statuses, the boa
 
 1. `mp create` — worktree + session + on-piece-create hook
 2. Work in the worktree, commit normally
-3. `mp pr create --draft` — push, open draft PR/MR, fires pr-create hooks
-4. Human reviews
-5. `mp pr ready` — flip to ready (separate command, never auto), fires pr-ready hooks
-6. After merge: `mp done` or `mp cleanup`
+3. `mp pr create --draft` pushes, opens the draft PR/MR, fires the pr-create hooks
+4. Satisfy whatever the project requires before review
+5. `mp pr ready` flips it to ready and fires the pr-ready hooks
+6. After merge, `mp done` or `mp cleanup`
 
-Draft → ready is always a manual step. Don't call `mp pr ready` unless the human has approved the flip.
+Step 4 belongs to the project. mp guarantees only that step 5 never fires by
+itself. Check the project's workflow docs and `.monkeypuzzle/hooks/` for what
+the gate is before you flip a draft.
