@@ -2,6 +2,8 @@
 /bin/
 /mp
 /monkeypuzzle
+/desk
+/plugins/desk/desk
 *.exe
 # GoReleaser build output
 /dist/

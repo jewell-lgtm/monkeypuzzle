@@ -8,7 +8,7 @@ id) is in [docs/commands.md → Plugins](../docs/commands.md#plugins).
 
 | Plugin | Command | What it is |
 | ------ | ------- | ---------- |
-| [desk](desk/README.md) | `mp desk` | A switchboard over your pieces: start work, see what needs you, jump to it. |
+| [desk](desk/README.md) | `mp desk` | A switchboard for delivering messages to and from agents running in separate pieces. |
 
 Each plugin is a Go `main` package in the root module, at `plugins/<name>/`
 with a `main.go`. `make build` and `make install` pick up every such directory

@@ -1,7 +1,7 @@
-// mp-desk is the desk plugin: a switchboard over every piece mp knows. It
-// starts work in a piece, keeps the one-line status each agent reports about
-// itself, and shows a board of pieces, the ones that need the human first. It
-// never reads a piece's work; `mp desk go` hands the human to the piece.
+// mp-desk is the desk plugin: a switchboard for messages to and from the agents
+// running in separate pieces. It starts work in a piece, keeps the one-line
+// status each agent reports about itself, and shows a board of pieces, the ones
+// that need the human first. It never reads a piece's work; `mp desk go` hands the human to the piece.
 package main
 
 import (
@@ -18,7 +18,7 @@ var flagDesk string
 
 var rootCmd = &cobra.Command{
 	Use:   "mp desk",
-	Short: "A switchboard over your pieces: start work, see what needs you, jump to it",
+	Short: "A switchboard for delivering messages to and from agents running in separate pieces",
 	Long: `The desk keeps one line per piece: the status its agent reports about
 itself, beside what mp sees live (agent state, PR). 'mp desk board' lists the
 pieces that need you first; 'mp desk go <piece>' takes you there; 'mp desk

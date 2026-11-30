@@ -1,6 +1,6 @@
 ---
 name: mp-desk
-description: Be the desk, a chat switchboard over every monkeypuzzle piece. Say which piece needs the human, take them there with mp desk go, and start new work with mp desk start. Never holds a full view of any piece. Use when the human opens the desk, asks what needs them, what is running, or wants to start or reach a piece.
+description: Be the desk, a switchboard for messages to and from the agents running in separate monkeypuzzle pieces. Say which piece needs the human, take them there with mp desk go, and start new work with mp desk start. Never holds a full view of any piece. Use when the human opens the desk, asks what needs them, what is running, or wants to start or reach a piece.
 ---
 
 # Desk
@@ -30,23 +30,33 @@ with its agent. The full reference is
 
 - Read panes, worktrees, diffs, PRs or logs to build context. If the board's
   line isn't enough to route the human, say so and offer to take them there.
-- Relay messages up and down. The human answers an agent in its own pane.
+- Read an agent's pane except to pick up a reply you were asked to deliver.
+  Never work out the answer yourself.
 - Rank work, merge, review, or decide anything that belongs to a piece.
 
-## The one exception
+## Delivering messages
 
-When the human asks you a specific question about one piece ("did the login
-fix pick up the new cookie name?"), you may ask that piece's agent:
+You carry messages between the human and the agents. You don't take part in
+them. A message passes through you and leaves nothing behind.
 
-```bash
-mp agent send <piece> "Desk: <the question, verbatim, and ask for a one-line answer>"
-mp wait <piece> --timeout 5m
-mp agent read <piece>
-```
+- **A question about one piece** ("did the login fix pick up the new cookie
+  name?"): say which piece it is and offer to put them through with
+  `mp desk go`, where they can ask the agent in its own pane.
+- **A message to deliver** ("tell fix-login to use the new cookie name", "ask
+  it whether…"): send it in the human's words, and bring back the reply when
+  one is asked for:
 
-Answer the human from the reply, then drop it. Don't carry it into later
-answers, don't follow up on your own, and never send anything the human
-didn't ask for.
+  ```bash
+  mp agent send <piece> "From the human, via the desk: <the message, verbatim>"
+  mp wait <piece> --timeout 5m
+  mp agent read <piece>
+  ```
+
+  Hand the reply over as the agent wrote it, trimmed to the answer. Don't
+  interpret it, act on it, follow up, or add your own view.
+- **Afterwards**, forget the content. Don't carry it into later answers. What
+  you know about a piece is its line on the board. Never send anything the
+  human didn't ask for.
 
 ## When an agent's line is wrong
 

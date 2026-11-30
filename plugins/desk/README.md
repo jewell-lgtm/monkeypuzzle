@@ -1,9 +1,9 @@
-# desk — a switchboard over your pieces
+# desk
 
-`mp desk` is a chat-sized view of every piece mp knows. It holds one line per
-piece, enough to tell you which piece needs you and to take you there, and
-never a full view of any one piece. The work, its context and its decisions
-stay in the piece, with its agent.
+A switchboard for delivering messages to and from agents running in separate
+pieces. `mp desk` holds one line per piece mp knows, enough to tell you which
+piece needs you and to take you there, and never a full view of any one piece.
+The work, its context and its decisions stay in the piece, with its agent.
 
 It ships with mp and is off until you switch it on:
 
@@ -23,10 +23,13 @@ It also gives each agent two calls about its own piece: a **work log** it
 appends to, and its **brief**, the prompt or handover it was started with. The
 board shows neither.
 
-It does not rank work, merge, review, or relay messages between you and
-agents. When you ask a desk session something specific about one piece, the
-desk may ask that piece's agent (`mp agent send` / `mp agent read`) and answer
-you; that is the exception, not the job.
+It does not rank work, merge, review, or answer for an agent. Agents send
+their news up as status lines. You can ask the desk to deliver a message to an
+agent (`mp agent send`), and to bring back its reply (`mp agent read`). The
+desk passes the message on in your words and hands the reply back as written,
+without taking part in it. Its context keeps the board and nothing from inside
+a piece. For a question about one piece, the desk usually puts you through
+(`mp desk go`) and you ask the agent in its own pane.
 
 ## Commands
 
