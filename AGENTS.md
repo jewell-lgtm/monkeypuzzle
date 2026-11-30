@@ -11,4 +11,5 @@ Monorepo for **monkeypuzzle** (`mp`) — worktree-per-piece git-flow with lifecy
 - **`apps/mp-server`** — global piece registry, private developer accounts, dashboard + API (source-available). @apps/mp-server/README.md
 - **`apps/tmux`** — tmux plugin: fzf popup to switch/create pieces. @apps/tmux/README.md
 - **`apps/herdr`** — herdr plugin: pickers + blocked-jump for what herdr doesn't cover natively. @apps/herdr/README.md
+- **`plugins/desk`** — `mp desk`: a switchboard over your pieces (start work, agents' own status lines, a board, jump to a piece). @plugins/desk/README.md
 - **`website`** — marketing site (Astro). @website/README.md

@@ -81,6 +81,7 @@ var invocationArgs []string
 func Execute() error {
 	registerAtomCommands()
 	organizeRootHelp()
+	addPluginHelp()
 	args, spec, err := extractRemoteSpec(os.Args[1:])
 	if err != nil {
 		rootCmd.PrintErrln("Error:", err)
@@ -100,6 +101,9 @@ func Execute() error {
 			rootCmd.PrintErrln("Error:", err)
 			return err
 		}
+	}
+	if plugin := pluginFor(args); plugin != "" {
+		os.Exit(runPlugin(plugin, args[1:]))
 	}
 	rootCmd.SetArgs(args)
 	return rootCmd.Execute()

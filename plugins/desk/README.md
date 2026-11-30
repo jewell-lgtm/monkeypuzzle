@@ -1,0 +1,127 @@
+# desk — a switchboard over your pieces
+
+`mp desk` is a chat-sized view of every piece mp knows. It holds one line per
+piece, enough to tell you which piece needs you and to take you there, and
+never a full view of any one piece. The work, its context and its decisions
+stay in the piece, with its agent.
+
+It does four things:
+
+- **start** work: create a piece and launch its agent from a prompt or a
+  handover, without moving your focus;
+- keep each agent's **status** line, which the agent writes about itself;
+- show the **board**: every piece on the desk, the ones that need you first;
+- **go**: take you to a piece's agent.
+
+It does not rank work, merge, review, or relay messages between you and
+agents. When you ask a desk session something specific about one piece, the
+desk may ask that piece's agent (`mp agent send` / `mp agent read`) and answer
+you; that is the exception, not the job.
+
+## Commands
+
+```bash
+mp desk start --handover ~/notes/fix-login.md        # piece named fix-login
+mp desk start --prompt "add dark mode" --project web
+mp desk start --handover h.md -- --step grill        # args after -- go to the launcher
+
+mp desk status set working "writing the migration"   # from the piece's worktree
+mp desk status set waiting_on_human "GO for #1702: merge after CI"
+mp desk status show
+mp desk status clear                                 # take the piece off the desk
+
+mp desk board                 # this desk's pieces, the ones that need you first
+mp desk board --all           # every piece mp knows, on any desk or none
+mp desk go fix-login          # piece, project/piece, or piece id
+```
+
+Every command takes `--desk <id>`. Output is JSON when stdout is not a
+terminal, or with `--json`.
+
+### Statuses
+
+An agent keeps its piece's line current whenever its next move changes. The
+line is one sentence: what it waits on, or what it is doing.
+
+| Status | Meaning | The line says |
+| ------ | ------- | ------------- |
+| `working` | the agent is on it | what it is doing |
+| `waiting_on_human` | the next move is yours alone | the exact ask, and the words that unblock it |
+| `blocked_on` | someone else's move | who, and what releases it |
+| `held` | parked on purpose | what releases it |
+| `done` | finished | the evidence (merged PR, ...) |
+
+A piece that reports for the first time joins the current desk, so agents not
+started by the desk show up too.
+
+### The board
+
+Each row joins the stored line with what mp sees live: the piece's agent state
+(`mp agent list --all`), its PR (`mp go`), and the box it lives on. Order:
+
+1. needs you: an agent at a permission prompt (`blocked`), or `waiting_on_human`
+2. `blocked_on` and `held`
+3. working
+4. no status
+5. done
+
+A line that contradicts mp is flagged rather than trusted: `working` with no
+live agent, `done` or `waiting_on_human` while the agent is working, or no
+line at all. Pieces mp no longer lists (done, abandoned, cleaned) drop off the
+desk on the next board read. A project that fails to list keeps its rows.
+
+### go
+
+`mp desk go` runs `mp agent focus` in the piece's project, which lands on the
+agent's pane, or on the piece's session when no agent is live. A piece placed
+on a box gets an error naming the box.
+
+## Desks and config
+
+A desk is a named group of pieces: `pima`, `freelance`, `default`. The desk is
+`--desk`, else `$MP_DESK`, else `default_desk` in the config, else `default`.
+
+Config lives at `plugins/desk/config.json` under mp's config directory
+(`~/.config/monkeypuzzle/` on Linux, `~/Library/Application Support/monkeypuzzle/`
+on macOS, `MP_CONFIG_DIR` to move it):
+
+```json
+{
+  "default_desk": "work",
+  "desks": {
+    "work": {
+      "launcher": ["node", "~/bin/dispatch.mjs", "agent", "--worktree", "{worktree}", "--handover", "{handover}"]
+    },
+    "home": { "agent": ["codex"] }
+  }
+}
+```
+
+**launcher** is the command `start` runs once the piece exists. Each element is
+one argument (no shell). `{worktree}` `{piece}` `{piece_id}` `{project}`
+`{handover}` `{prompt}` `{desk}` are filled in, a leading `~/` is your home
+directory, and the args after `--` are appended. It runs in the worktree, gets
+the brief on stdin (the prompt, or "Read the handover at <path> and work it."),
+and gets `MP_DESK`, `MP_DESK_PIECE`, `MP_DESK_PIECE_ID`, `MP_DESK_WORKTREE` and
+`MP_DESK_HANDOVER` in its environment. Its output goes to stderr.
+
+Without a launcher, `start` runs `mp agent start -- <agent> "<brief>"`: the
+desk's **agent** command (default `claude`) in the piece's session, created
+detached. That needs tmux or herdr with the desk running inside it.
+
+## State
+
+The desk's database is `plugins/desk/desk.sqlite3` under mp's data directory
+(`MP_DATA_DIR` moves it). It holds one row per piece on any desk, keyed by the
+piece's id: desk, project, piece name, status, line, when it changed, and the
+handover or prompt it started from.
+
+The database is per machine. An agent on a box placed with `mp create --remote`
+writes to that box's database, so the laptop's board shows the box's pieces
+(from mp) without their lines.
+
+## Skill
+
+[skills/desk/SKILL.md](skills/desk/SKILL.md) turns a Claude or Codex session
+into the desk. Install it where your agent finds skills, e.g.
+`ln -s ~/monkeypuzzle/plugins/desk/skills/desk ~/.claude/skills/mp-desk`.

@@ -128,6 +128,22 @@ func (h *HerdrMultiplexer) SwitchTo(ctx context.Context, sessionName, workDir st
 	return nil
 }
 
+// EnsureDetached creates the workspace with --no-focus when it is missing,
+// leaving the client where it is.
+func (h *HerdrMultiplexer) EnsureDetached(ctx context.Context, sessionName, workDir string) (bool, error) {
+	id, err := h.lookupWorkspace(ctx, sessionName)
+	if err != nil {
+		return false, err
+	}
+	if id != "" {
+		return false, nil
+	}
+	if _, err := h.exec.Run(ctx, "herdr", "workspace", "create", "--cwd", workDir, "--label", sessionName, "--no-focus"); err != nil {
+		return false, fmt.Errorf("failed to create herdr workspace: %w", err)
+	}
+	return true, nil
+}
+
 // Kill closes the workspace named sessionName. A missing workspace is not an
 // error (idempotent kill). close targets an explicit workspace id and must
 // not move the client's focus: the piece handler switches to main *before*

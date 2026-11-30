@@ -1,0 +1,76 @@
+//go:build integration
+
+package main_test
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writePlugin(t *testing.T, dir, name, body string) {
+	t.Helper()
+	path := filepath.Join(dir, "mp-"+name)
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runWithPath(e *testEnv, pathDir string, args ...string) (string, error) {
+	cmd := exec.Command(e.binPath, args...)
+	cmd.Dir = e.tmpDir
+	cmd.Env = append(os.Environ(),
+		"PATH="+pathDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"MP_DATA_DIR="+filepath.Join(e.tmpDir, "data"),
+		"MP_CONFIG_DIR="+e.configDir)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// TestPlugin_DispatchesUnknownCommand pins the plugin contract: `mp <name>`
+// runs mp-<name> with the remaining args and MP_BIN, keeps its exit code, and
+// never shadows a built-in command.
+func TestPlugin_DispatchesUnknownCommand(t *testing.T) {
+	e := setupTestEnv(t)
+	defer e.cleanup()
+
+	pluginDir := t.TempDir()
+	writePlugin(t, pluginDir, "hello", `echo "args:$*"; echo "bin:$MP_BIN"; exit 3`)
+	writePlugin(t, pluginDir, "list", `echo "plugin list ran"`)
+
+	out, err := runWithPath(e, pluginDir, "hello", "a", "--flag", "b c")
+	var exitErr *exec.ExitError
+	if err == nil || !errors.As(err, &exitErr) || exitErr.ExitCode() != 3 {
+		t.Fatalf("mp hello should exit 3 from the plugin, got err=%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "args:a --flag b c") {
+		t.Errorf("plugin should get the remaining args, got: %s", out)
+	}
+	if !strings.Contains(out, "bin:"+e.binPath) {
+		t.Errorf("plugin should get MP_BIN=%s, got: %s", e.binPath, out)
+	}
+
+	out, _ = runWithPath(e, pluginDir, "list", "--json")
+	if strings.Contains(out, "plugin list ran") {
+		t.Errorf("a plugin must not shadow the built-in list: %s", out)
+	}
+
+	out, err = runWithPath(e, pluginDir, "nosuchplugin")
+	if err == nil || !strings.Contains(out, "unknown command") {
+		t.Errorf("a missing plugin should be cobra's unknown command, got err=%v\n%s", err, out)
+	}
+
+	out, err = runWithPath(e, pluginDir, "--help")
+	if err != nil {
+		t.Fatalf("mp --help: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Plugins") || !strings.Contains(out, "  hello") {
+		t.Errorf("root help should list the hello plugin, got: %s", out)
+	}
+	if _, plugins, _ := strings.Cut(out, "Plugins"); strings.Contains(plugins, "  list") {
+		t.Errorf("a plugin named like a built-in should not be listed: %s", out)
+	}
+}
