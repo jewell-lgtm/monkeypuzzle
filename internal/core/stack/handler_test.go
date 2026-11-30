@@ -163,3 +163,48 @@ func TestPushSynced_SkipsMergedPiece(t *testing.T) {
 		})
 	}
 }
+
+func TestAttachDiffstats_EveryUnmergedNode(t *testing.T) {
+	exec := adapters.NewMockExec()
+	h := &Handler{git: adapters.NewGit(exec)}
+
+	// A chain main <- p0 <- p1 <- ... so each diff has a distinct parent.
+	const n = 30
+	var items []piece.PieceListItem
+	root := &StackNode{}
+	parentNode := root
+	for i := range n {
+		name := fmt.Sprintf("p%d", i)
+		parent := "main"
+		if i > 0 {
+			parent = fmt.Sprintf("p%d", i-1)
+		}
+		items = append(items, piece.PieceListItem{Name: name, WorktreePath: "/wt/" + name, Branch: name})
+		exec.AddResponse("git", []string{"diff", "--numstat", parent + "...HEAD"}, []byte(fmt.Sprintf("%d\t1\tf.go\n", i)), nil)
+		node := &StackNode{Piece: name, Parent: parent}
+		if i == 3 {
+			node.PR = &StackNodePR{State: "MERGED"}
+		}
+		parentNode.Children = []*StackNode{node}
+		parentNode = node
+	}
+
+	h.attachDiffstats(context.Background(), root, items, "main")
+
+	i := 0
+	for node := root.Children[0]; ; node = node.Children[0] {
+		switch {
+		case i == 3 && node.Diff != nil:
+			t.Errorf("merged %s got a diffstat", node.Piece)
+		case i != 3 && (node.Diff == nil || node.Diff.Additions != i):
+			t.Errorf("%s diffstat = %+v, want %d additions", node.Piece, node.Diff, i)
+		}
+		i++
+		if len(node.Children) == 0 {
+			break
+		}
+	}
+	if i != n {
+		t.Fatalf("walked %d nodes, want %d", i, n)
+	}
+}

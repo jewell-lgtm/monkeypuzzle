@@ -62,17 +62,38 @@ type herdrPaneList struct {
 	Panes []herdrPane `json:"panes"`
 }
 
+func (h *HerdrMultiplexer) workspaces(ctx context.Context) (herdrWorkspaceList, error) {
+	var list herdrWorkspaceList
+	out, err := h.exec.Run(ctx, "herdr", "workspace", "list")
+	if err != nil {
+		return list, fmt.Errorf("failed to list herdr workspaces: %w", err)
+	}
+	if err := decodeHerdrResult(out, &list); err != nil {
+		return list, fmt.Errorf("failed to parse herdr workspace list: %w", err)
+	}
+	return list, nil
+}
+
+// ListSessions returns every workspace label in one herdr call.
+func (h *HerdrMultiplexer) ListSessions(ctx context.Context) ([]string, error) {
+	list, err := h.workspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(list.Workspaces))
+	for _, w := range list.Workspaces {
+		names = append(names, w.Label)
+	}
+	return names, nil
+}
+
 // lookupWorkspace resolves a session name to a workspace id. Returns "" when
 // no workspace carries that label. Matching is exact: "mp/dearest" must not
 // match "mp/dearest-mobileapp".
 func (h *HerdrMultiplexer) lookupWorkspace(ctx context.Context, sessionName string) (string, error) {
-	out, err := h.exec.Run(ctx, "herdr", "workspace", "list")
+	list, err := h.workspaces(ctx)
 	if err != nil {
-		return "", fmt.Errorf("failed to list herdr workspaces: %w", err)
-	}
-	var list herdrWorkspaceList
-	if err := decodeHerdrResult(out, &list); err != nil {
-		return "", fmt.Errorf("failed to parse herdr workspace list: %w", err)
+		return "", err
 	}
 	for _, w := range list.Workspaces {
 		if w.Label == sessionName {

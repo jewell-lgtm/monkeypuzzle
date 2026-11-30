@@ -149,6 +149,7 @@ func (h *Handler) List(ctx context.Context, repoRoot string) ([]ListItem, error)
 	}
 	observer, hasObserver := h.mux.(core.AgentObserver)
 	paneOps, hasPaneOps := h.mux.(core.PaneOps)
+	sessionLive := core.SessionSet(ctx, h.mux)
 
 	var items []ListItem
 	for _, p := range pieces {
@@ -176,9 +177,9 @@ func (h *Handler) List(ctx context.Context, repoRoot string) ([]ListItem, error)
 
 		var detected []ListItem
 		switch {
-		case hasObserver && h.mux.Exists(ctx, p.SessionName):
+		case hasObserver && sessionLive(p.SessionName):
 			detected = observeSessionAgents(ctx, observer, p.Name, p.SessionName, h.SelfPane)
-		case hasPaneOps && h.mux.Exists(ctx, p.SessionName):
+		case hasPaneOps && sessionLive(p.SessionName):
 			detected = detectSessionAgents(ctx, paneOps, p.Name, p.SessionName, h.SelfPane)
 		}
 		items = append(items, mergeAgents(reported, detected)...)
