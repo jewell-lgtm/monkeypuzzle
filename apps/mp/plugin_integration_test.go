@@ -20,11 +20,13 @@ func writePlugin(t *testing.T, dir, name, body string) {
 	}
 }
 
+// runWithPath runs mp with only pathDir and the system directories on PATH, so
+// plugins installed on the machine running the test don't show up.
 func runWithPath(e *testEnv, pathDir string, args ...string) (string, error) {
 	cmd := exec.Command(e.binPath, args...)
 	cmd.Dir = e.tmpDir
 	cmd.Env = append(os.Environ(),
-		"PATH="+pathDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"PATH="+strings.Join([]string{pathDir, "/usr/bin", "/bin"}, string(os.PathListSeparator)),
 		"MP_DATA_DIR="+filepath.Join(e.tmpDir, "data"),
 		"MP_CONFIG_DIR="+e.configDir)
 	out, err := cmd.CombinedOutput()
