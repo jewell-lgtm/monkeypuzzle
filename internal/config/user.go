@@ -29,6 +29,26 @@ type UserConfig struct {
 	// squashes into the target branch here, "forge" merges the piece's open
 	// PR/MR. Empty means "local".
 	MergeStrategy string `json:"merge_strategy,omitempty"`
+	// Plugins names the mp-<name> plugins that are switched on. A plugin that
+	// is installed but not listed here is off.
+	Plugins map[string]bool `json:"plugins,omitempty"`
+}
+
+// PluginEnabled reports whether the plugin is switched on.
+func (c UserConfig) PluginEnabled(name string) bool {
+	return c.Plugins[name]
+}
+
+// SetPluginEnabled switches a plugin on or off.
+func (c *UserConfig) SetPluginEnabled(name string, on bool) {
+	if !on {
+		delete(c.Plugins, name)
+		return
+	}
+	if c.Plugins == nil {
+		c.Plugins = map[string]bool{}
+	}
+	c.Plugins[name] = true
 }
 
 // DoneRequiresMerged reports whether `mp done` refuses unmerged pieces

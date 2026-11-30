@@ -170,7 +170,7 @@ consumer can follow a piece across a rename. Useful events: `piece.created`,
 
 ## Your status on the desk
 
-When `mp desk` is installed (`mp --help` lists it under Plugins), the human
+When the desk plugin is on (`mp plugin list` shows `desk` as `on`), the human
 finds the piece that needs them from the desk board, which shows the line you
 report about your own piece. Keep it current whenever your next move changes,
 from the piece's worktree:

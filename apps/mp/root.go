@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"sync"
 
@@ -103,6 +104,10 @@ func Execute() error {
 		}
 	}
 	if plugin := pluginFor(args); plugin != "" {
+		if err := pluginGate(args[0]); err != nil {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+			os.Exit(1)
+		}
 		os.Exit(runPlugin(plugin, args[1:]))
 	}
 	rootCmd.SetArgs(args)
