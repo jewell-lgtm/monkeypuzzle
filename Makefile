@@ -8,11 +8,15 @@ LDFLAGS := -X main.version=$(VERSION)
 
 all: vet test build
 
-# Build the CLI + MCP bridge into a shared ./bin so mp-mcp's findMpBinary()
-# resolves the sibling mp binary.
+# Every plugins/<name>/ ships as mp-<name>, switched on with `mp plugin enable`.
+PLUGINS := $(patsubst plugins/%/main.go,%,$(wildcard plugins/*/main.go))
+
+# Build the CLI, the MCP bridge and the plugins into a shared ./bin, so mp-mcp
+# finds the sibling mp and mp finds its sibling plugins.
 build:
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/mp ./apps/mp
 	go build -o $(BIN_DIR)/mp-mcp ./apps/mp-mcp
+	@for p in $(PLUGINS); do echo "go build -o $(BIN_DIR)/mp-$$p ./plugins/$$p"; go build -o $(BIN_DIR)/mp-$$p ./plugins/$$p || exit 1; done
 
 build-server:
 	go build -o $(BIN_DIR)/mp-server ./apps/mp-server
@@ -21,6 +25,7 @@ install: build
 	mkdir -p $(INSTALL_PATH)
 	cp $(BIN_DIR)/mp $(INSTALL_PATH)/mp
 	cp $(BIN_DIR)/mp-mcp $(INSTALL_PATH)/mp-mcp
+	@for p in $(PLUGINS); do cp $(BIN_DIR)/mp-$$p $(INSTALL_PATH)/mp-$$p; done
 
 test:
 	go test ./...

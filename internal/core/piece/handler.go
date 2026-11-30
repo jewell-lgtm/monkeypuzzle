@@ -2419,6 +2419,7 @@ func (h *Handler) ListPieces(ctx context.Context, repoRoot string) ([]PieceListI
 	// stdout, and a nil one encodes as `null`, which every JSON consumer has
 	// to special-case before it can iterate.
 	pieces := make([]PieceListItem, 0, len(entries))
+	sessionLive := core.SessionSet(ctx, h.mux)
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -2436,7 +2437,7 @@ func (h *Handler) ListPieces(ctx context.Context, repoRoot string) ([]PieceListI
 		}
 
 		// Check if session exists
-		hasSession := h.mux.Exists(ctx, sessionName)
+		hasSession := sessionLive(sessionName)
 
 		// Read piece metadata for parent + agent info
 		parent := "main"

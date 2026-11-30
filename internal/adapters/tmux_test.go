@@ -178,3 +178,24 @@ func TestTmuxMultiplexer_IsInstalled(t *testing.T) {
 		})
 	}
 }
+
+func TestTmuxMultiplexer_EnsureDetached(t *testing.T) {
+	exec := NewMockExec()
+	exec.AddResponse("tmux", []string{"has-session", "-t", "=s"}, nil, MockError("no session"))
+	exec.AddResponse("tmux", []string{"new-session", "-d", "-s", "s", "-c", "/w"}, nil, nil)
+
+	created, err := NewTmuxMultiplexer(exec).EnsureDetached(context.Background(), "s", "/w")
+	if err != nil || !created {
+		t.Fatalf("EnsureDetached() = %v, %v; want created", created, err)
+	}
+	if exec.WasCalled("tmux", "switch-client", "-t", "=s") || exec.WasCalled("tmux", "attach-session", "-t", "=s") {
+		t.Errorf("EnsureDetached must not move the client, calls: %+v", exec.GetCalls())
+	}
+
+	exec = NewMockExec()
+	exec.AddResponse("tmux", []string{"has-session", "-t", "=s"}, nil, nil)
+	created, err = NewTmuxMultiplexer(exec).EnsureDetached(context.Background(), "s", "/w")
+	if err != nil || created {
+		t.Fatalf("EnsureDetached() on an existing session = %v, %v; want not created", created, err)
+	}
+}

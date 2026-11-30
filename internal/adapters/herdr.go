@@ -62,17 +62,38 @@ type herdrPaneList struct {
 	Panes []herdrPane `json:"panes"`
 }
 
+func (h *HerdrMultiplexer) workspaces(ctx context.Context) (herdrWorkspaceList, error) {
+	var list herdrWorkspaceList
+	out, err := h.exec.Run(ctx, "herdr", "workspace", "list")
+	if err != nil {
+		return list, fmt.Errorf("failed to list herdr workspaces: %w", err)
+	}
+	if err := decodeHerdrResult(out, &list); err != nil {
+		return list, fmt.Errorf("failed to parse herdr workspace list: %w", err)
+	}
+	return list, nil
+}
+
+// ListSessions returns every workspace label in one herdr call.
+func (h *HerdrMultiplexer) ListSessions(ctx context.Context) ([]string, error) {
+	list, err := h.workspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(list.Workspaces))
+	for _, w := range list.Workspaces {
+		names = append(names, w.Label)
+	}
+	return names, nil
+}
+
 // lookupWorkspace resolves a session name to a workspace id. Returns "" when
 // no workspace carries that label. Matching is exact: "mp/dearest" must not
 // match "mp/dearest-mobileapp".
 func (h *HerdrMultiplexer) lookupWorkspace(ctx context.Context, sessionName string) (string, error) {
-	out, err := h.exec.Run(ctx, "herdr", "workspace", "list")
+	list, err := h.workspaces(ctx)
 	if err != nil {
-		return "", fmt.Errorf("failed to list herdr workspaces: %w", err)
-	}
-	var list herdrWorkspaceList
-	if err := decodeHerdrResult(out, &list); err != nil {
-		return "", fmt.Errorf("failed to parse herdr workspace list: %w", err)
+		return "", err
 	}
 	for _, w := range list.Workspaces {
 		if w.Label == sessionName {
@@ -105,6 +126,22 @@ func (h *HerdrMultiplexer) SwitchTo(ctx context.Context, sessionName, workDir st
 		return fmt.Errorf("failed to focus herdr workspace: %w", err)
 	}
 	return nil
+}
+
+// EnsureDetached creates the workspace with --no-focus when it is missing,
+// leaving the client where it is.
+func (h *HerdrMultiplexer) EnsureDetached(ctx context.Context, sessionName, workDir string) (bool, error) {
+	id, err := h.lookupWorkspace(ctx, sessionName)
+	if err != nil {
+		return false, err
+	}
+	if id != "" {
+		return false, nil
+	}
+	if _, err := h.exec.Run(ctx, "herdr", "workspace", "create", "--cwd", workDir, "--label", sessionName, "--no-focus"); err != nil {
+		return false, fmt.Errorf("failed to create herdr workspace: %w", err)
+	}
+	return true, nil
 }
 
 // Kill closes the workspace named sessionName. A missing workspace is not an

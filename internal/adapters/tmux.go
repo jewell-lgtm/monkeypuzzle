@@ -56,6 +56,18 @@ func (t *TmuxMultiplexer) SwitchTo(ctx context.Context, sessionName, workDir str
 	return nil
 }
 
+// EnsureDetached creates the session detached when it is missing. It never
+// switches or attaches a client.
+func (t *TmuxMultiplexer) EnsureDetached(ctx context.Context, sessionName, workDir string) (bool, error) {
+	if t.Exists(ctx, sessionName) {
+		return false, nil
+	}
+	if _, err := t.exec.Run(ctx, "tmux", "new-session", "-d", "-s", sessionName, "-c", workDir); err != nil {
+		return false, fmt.Errorf("failed to create tmux session: %w", err)
+	}
+	return true, nil
+}
+
 // Kill terminates a tmux session.
 func (t *TmuxMultiplexer) Kill(ctx context.Context, sessionName string) error {
 	_, err := t.exec.Run(ctx, "tmux", "kill-session", "-t", exactTarget(sessionName))
@@ -69,6 +81,23 @@ func (t *TmuxMultiplexer) Kill(ctx context.Context, sessionName string) error {
 func (t *TmuxMultiplexer) Exists(ctx context.Context, sessionName string) bool {
 	_, err := t.exec.Run(ctx, "tmux", "has-session", "-t", exactTarget(sessionName))
 	return err == nil
+}
+
+// ListSessions returns every session name in one tmux call. With no server
+// running tmux exits non-zero; that is an error here, and SessionSet reads it
+// as "no sessions", as Exists does.
+func (t *TmuxMultiplexer) ListSessions(ctx context.Context) ([]string, error) {
+	out, err := t.exec.Run(ctx, "tmux", "list-sessions", "-F", "#{session_name}")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, name := range strings.Split(string(out), "\n") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
 }
 
 // InSession returns true if inside a tmux session.

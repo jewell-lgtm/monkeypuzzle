@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/jewell-lgtm/monkeypuzzle/internal/adapters"
@@ -179,21 +180,48 @@ func (h *Handler) attachDiffstats(ctx context.Context, root *StackNode, items []
 		return it.Name
 	}
 
+	type job struct {
+		node    *StackNode
+		workDir string
+		parent  string
+	}
+	var jobs []job
 	var walk func(nodes []*StackNode)
 	walk = func(nodes []*StackNode) {
 		for _, n := range nodes {
 			if it, ok := byName[n.Piece]; ok && (n.PR == nil || n.PR.State != "MERGED") {
 				if parent := branchOf(n.Parent); parent != "" {
-					if adds, dels, err := h.git.DiffStat(ctx, it.WorktreePath, parent); err == nil {
-						n.Diff = &Diffstat{Additions: adds, Deletions: dels}
-					}
+					jobs = append(jobs, job{node: n, workDir: it.WorktreePath, parent: parent})
 				}
 			}
 			walk(n.Children)
 		}
 	}
 	walk(root.Children)
+
+	// One git process per node; a large project has hundreds, so they run in
+	// parallel. Each job writes only its own node.
+	queue := make(chan job)
+	var wg sync.WaitGroup
+	for range min(diffstatWorkers, len(jobs)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range queue {
+				if adds, dels, err := h.git.DiffStat(ctx, j.workDir, j.parent); err == nil {
+					j.node.Diff = &Diffstat{Additions: adds, Deletions: dels}
+				}
+			}
+		}()
+	}
+	for _, j := range jobs {
+		queue <- j
+	}
+	close(queue)
+	wg.Wait()
 }
+
+const diffstatWorkers = 8
 
 // ---- Sync ------------------------------------------------------------------
 

@@ -109,6 +109,16 @@ type PaneInfo struct {
 	PID int
 }
 
+// DetachedSessions is the optional extension of Multiplexer that creates a
+// piece's session without moving the client to it, so a script or agent can
+// start work in a piece while the human stays where they are. tmux and herdr
+// implement it.
+type DetachedSessions interface {
+	// EnsureDetached creates the session in workDir when it does not exist
+	// yet and never changes focus. It reports whether it created one.
+	EnsureDetached(ctx context.Context, sessionName, workDir string) (bool, error)
+}
+
 // PaneOps is the optional pane-level extension of Multiplexer. Callers
 // type-assert into it and treat a failed assertion as "unsupported by this
 // multiplexer" — tmux and herdr implement it.
@@ -205,4 +215,31 @@ type Deps struct {
 // Using this constructor ensures the compiler catches missing dependencies.
 func NewDeps(fs FS, output Output, exec Exec, http HTTPClient, loading *LoadingSignal) Deps {
 	return Deps{FS: fs, Output: output, Exec: exec, HTTP: http, Loading: loading}
+}
+
+// SessionLister is the optional Multiplexer extension for providers that can
+// enumerate every live session in one call. Read paths that check many pieces
+// use it through SessionSet instead of paying one Exists round-trip per piece.
+type SessionLister interface {
+	ListSessions(ctx context.Context) ([]string, error)
+}
+
+// SessionSet returns an existence check for many session names. When mux is a
+// SessionLister it lists once; otherwise each check falls back to Exists. A
+// failed list reports every session as absent, matching Exists, which treats
+// any provider error as "no session".
+func SessionSet(ctx context.Context, mux Multiplexer) func(sessionName string) bool {
+	lister, ok := mux.(SessionLister)
+	if !ok {
+		return func(name string) bool { return mux.Exists(ctx, name) }
+	}
+	names, err := lister.ListSessions(ctx)
+	if err != nil {
+		return func(string) bool { return false }
+	}
+	live := make(map[string]bool, len(names))
+	for _, n := range names {
+		live[n] = true
+	}
+	return func(name string) bool { return live[name] }
 }
