@@ -37,6 +37,24 @@ func TestGitHub_CreatePR(t *testing.T) {
 			wantURL:    "https://github.com/owner/repo/pull/123",
 		},
 		{
+			name: "hint and warning around the URL",
+			input: PRCreateInput{
+				Title: "Add feature",
+				Base:  "main",
+			},
+			mockOutput: []byte("Warning: 1 uncommitted change\nhttps://github.com/owner/repo/pull/124\nhint: if you need to wait for this pull request, use this instead of polling:\n    gh event listen --resource https://github.com/owner/repo/pull/124 --event x\n"),
+			wantNum:    124,
+			wantURL:    "https://github.com/owner/repo/pull/124",
+		},
+		{
+			name: "no URL in output",
+			input: PRCreateInput{
+				Title: "Add feature",
+			},
+			mockOutput: []byte("Creating pull request...\n"),
+			wantErr:    true,
+		},
+		{
 			name: "gh error",
 			input: PRCreateInput{
 				Title: "Add feature",
