@@ -19,6 +19,10 @@ It does four things:
 - show the **board**: every piece on the desk, the ones that need you first;
 - **go**: take you to a piece's agent.
 
+It also gives each agent two calls about its own piece: a **work log** it
+appends to, and its **brief**, the prompt or handover it was started with. The
+board shows neither.
+
 It does not rank work, merge, review, or relay messages between you and
 agents. When you ask a desk session something specific about one piece, the
 desk may ask that piece's agent (`mp agent send` / `mp agent read`) and answer
@@ -35,6 +39,10 @@ mp desk status set working "writing the migration"   # from the piece's worktree
 mp desk status set waiting_on_human "GO for #1702: merge after CI"
 mp desk status show
 mp desk status clear                                 # take the piece off the desk
+
+mp desk log add "migration written, tests next"      # append to the piece's work log
+mp desk log show [-n 20]                             # read it, oldest first
+mp desk brief                                        # the handover's path, or the prompt
 
 mp desk board                 # this desk's pieces, the ones that need you first
 mp desk board --all           # every piece mp knows, on any desk or none
@@ -59,6 +67,17 @@ line is one sentence: what it waits on, or what it is doing.
 
 A piece that reports for the first time joins the current desk, so agents not
 started by the desk show up too.
+
+### Work log and brief
+
+`mp desk log add` appends one timestamped line to the piece's work log: what
+the agent did, decided or found. `mp desk log show` reads it back. A piece
+that logs before it has a status joins the current desk, as with `status set`.
+
+`mp desk brief` returns what `start` gave the piece: the handover's absolute
+path, or the prompt when there was no handover. An agent runs it to get back
+to its brief after a restart or a compacted context. A piece the desk did not
+start has no brief, and the call fails.
 
 ### The board
 
@@ -131,7 +150,8 @@ detached. That needs tmux or herdr with the desk running inside it.
 The desk's database is `plugins/desk/desk.sqlite3` under mp's data directory
 (`MP_DATA_DIR` moves it). It holds one row per piece on any desk, keyed by the
 piece's id: desk, project, piece name, status, line, when it changed, and the
-handover or prompt it started from.
+handover or prompt it started from, plus each piece's work log. Taking a piece
+off the desk (`status clear`, or the piece leaving `mp list`) deletes its log.
 
 The database is per machine. An agent on a box placed with `mp create --remote`
 writes to that box's database, so the laptop's board shows the box's pieces

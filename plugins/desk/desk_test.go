@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/spf13/cobra"
 )
 
 func TestStore_RoundTripAndMigrate(t *testing.T) {
@@ -283,4 +286,150 @@ func TestStatusSet_RejectsMissingLine(t *testing.T) {
 	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "needs a line") {
 		t.Errorf("err = %v, want needs a line", err)
 	}
+}
+
+// TestStore_WorkLogAndUpgrade opens a schema-1 database, as the first desk
+// release wrote it, and checks it upgrades in place with its rows kept, then
+// that the log keeps order, honours a limit and goes with the piece.
+func TestStore_WorkLogAndUpgrade(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "desk.sqlite3")
+	s, err := openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`DROP TABLE log; PRAGMA user_version = 1;`); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.UnixMilli(1_700_000_000_000)
+	if err := s.Put(Entry{PieceID: "P1", Desk: "pima", ProjectRoot: "/r", Piece: "x", UpdatedAt: t0, StartedAt: t0}); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
+
+	s, err = openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	var version int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != schemaVersion {
+		t.Fatalf("user_version = %d (%v), want %d", version, err, schemaVersion)
+	}
+	if _, err := s.Get("P1"); err != nil {
+		t.Fatalf("the upgrade should keep existing pieces: %v", err)
+	}
+
+	for i, text := range []string{"one", "two", "three"} {
+		if err := s.AppendLog("P1", t0.Add(time.Duration(i)*time.Minute), text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AppendLog("P2", t0, "another piece"); err != nil {
+		t.Fatal(err)
+	}
+	all, _ := s.Log("P1", 0)
+	if got := texts(all); !reflect.DeepEqual(got, []string{"one", "two", "three"}) {
+		t.Errorf("Log = %q, want oldest first", got)
+	}
+	tail, _ := s.Log("P1", 2)
+	if got := texts(tail); !reflect.DeepEqual(got, []string{"two", "three"}) {
+		t.Errorf("Log(last 2) = %q", got)
+	}
+	if err := s.Delete("P1"); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := s.Log("P1", 0); len(left) != 0 {
+		t.Errorf("deleting the piece should delete its log, left %v", left)
+	}
+	if other, _ := s.Log("P2", 0); len(other) != 1 {
+		t.Errorf("another piece's log should stay, got %v", other)
+	}
+}
+
+func texts(es []LogEntry) []string {
+	var out []string
+	for _, e := range es {
+		out = append(out, e.Text)
+	}
+	return out
+}
+
+// TestLogAndBrief_FromThePiece runs the agent's two calls through cobra: log
+// add adopts a piece that was not started by the desk, and brief gives the
+// handover path or the prompt (JSON, since stdout is a pipe), and refuses a
+// piece with neither.
+func TestLogAndBrief_FromThePiece(t *testing.T) {
+	isolate(t)
+	pieceID := "ID1"
+	mp = (&fakeMP{answer: func(args []string) string {
+		return `{"in_piece":true,"id":"` + pieceID + `","piece_name":"p","repo_root":"/alpha"}`
+	}}).run
+	run := func(args ...string) (string, error) {
+		cmd := &cobra.Command{Use: "mp desk", SilenceUsage: true, SilenceErrors: true}
+		cmd.PersistentFlags().StringVar(&flagDesk, "desk", "", "")
+		cmd.AddCommand(logCmd(), briefCmd())
+		cmd.SetArgs(args)
+		return captureStdout(t, func() error { return cmd.Execute() })
+	}
+
+	if _, err := run("--desk", "home", "log", "add", "wrote", "the", "migration"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run("log", "show", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log []LogEntry
+	if err := json.Unmarshal([]byte(out), &log); err != nil || len(log) != 1 || log[0].Text != "wrote the migration" {
+		t.Fatalf("log show = %s (%v)", out, err)
+	}
+	if err := withStore(func(s *Store) error {
+		e, err := s.Get(pieceID)
+		if err == nil && (e.Desk != "home" || e.State != "") {
+			t.Errorf("a first log line should put the piece on the desk with no status, got %+v", e)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run("brief"); err == nil || !strings.Contains(err.Error(), "not started by the desk") {
+		t.Errorf("brief of a piece the desk did not start = %v", err)
+	}
+
+	t0 := now()
+	if err := withStore(func(s *Store) error {
+		if err := s.Put(Entry{PieceID: "H", Desk: "home", Piece: "h", Handover: "/notes/h.md", StartedAt: t0, UpdatedAt: t0}); err != nil {
+			return err
+		}
+		return s.Put(Entry{PieceID: "P", Desk: "home", Piece: "q", Prompt: "add dark mode", StartedAt: t0, UpdatedAt: t0})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	type brief struct{ Handover, Prompt string }
+	for id, want := range map[string]brief{"H": {Handover: "/notes/h.md"}, "P": {Prompt: "add dark mode"}} {
+		pieceID = id
+		out, err := run("brief")
+		var got brief
+		if err != nil || json.Unmarshal([]byte(out), &got) != nil || got != want {
+			t.Errorf("brief of %s = %s (%v), want %+v", id, out, err, want)
+		}
+	}
+}
+
+// captureStdout runs fn with os.Stdout sent to a pipe and returns what it
+// printed. Stdout is then not a terminal, so commands print JSON unless they
+// print plain text regardless.
+func captureStdout(t *testing.T, fn func() error) (string, error) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stdout
+	os.Stdout = w
+	runErr := fn()
+	os.Stdout = old
+	_ = w.Close()
+	out, _ := io.ReadAll(r)
+	return string(out), runErr
 }

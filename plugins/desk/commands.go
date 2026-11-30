@@ -333,24 +333,10 @@ func runStatusSet(ctx context.Context, piece, state, line string, asJSON bool) e
 		return err
 	}
 	return withStore(func(s *Store) error {
-		e, err := s.Get(show.ID)
-		switch {
-		case errors.Is(err, errNotFound):
-			desk, derr := resolveDesk(flagDesk, cfg)
-			if derr != nil {
-				return derr
-			}
-			e = Entry{PieceID: show.ID, Desk: desk, StartedAt: now()}
-		case err != nil:
+		e, err := deskEntry(s, show, cfg)
+		if err != nil {
 			return err
-		case flagDesk != "" || os.Getenv("MP_DESK") != "":
-			desk, derr := resolveDesk(flagDesk, cfg)
-			if derr != nil {
-				return derr
-			}
-			e.Desk = desk
 		}
-		e.ProjectRoot, e.Piece = show.RepoRoot, show.PieceName
 		e.State, e.Line, e.UpdatedAt = state, line, now()
 		if err := s.Put(e); err != nil {
 			return err
@@ -361,6 +347,31 @@ func runStatusSet(ctx context.Context, piece, state, line string, asJSON bool) e
 		fmt.Printf("%s: %s\n", e.Piece, state)
 		return nil
 	})
+}
+
+// deskEntry returns the piece's entry, adopting a piece that reports for the
+// first time into the current desk. An explicit --desk or MP_DESK moves it.
+func deskEntry(s *Store, show mpPieceShow, cfg Config) (Entry, error) {
+	e, err := s.Get(show.ID)
+	switch {
+	case errors.Is(err, errNotFound):
+		desk, derr := resolveDesk(flagDesk, cfg)
+		if derr != nil {
+			return e, derr
+		}
+		t := now()
+		e = Entry{PieceID: show.ID, Desk: desk, StartedAt: t, UpdatedAt: t}
+	case err != nil:
+		return e, err
+	case flagDesk != "" || os.Getenv("MP_DESK") != "":
+		desk, derr := resolveDesk(flagDesk, cfg)
+		if derr != nil {
+			return e, derr
+		}
+		e.Desk = desk
+	}
+	e.ProjectRoot, e.Piece = show.RepoRoot, show.PieceName
+	return e, nil
 }
 
 // --- board -------------------------------------------------------------------
