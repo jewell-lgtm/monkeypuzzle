@@ -26,13 +26,13 @@ func TestStore_RoundTripAndMigrate(t *testing.T) {
 	if err := s.Put(e); err != nil {
 		t.Fatal(err)
 	}
-	s.Close()
+	_ = s.Close()
 
 	s, err = openStore(path) // reopen: migration is idempotent
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	got, err := s.Get("P1")
 	if err != nil {
 		t.Fatal(err)

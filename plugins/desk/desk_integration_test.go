@@ -118,7 +118,7 @@ func TestDesk_EndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	if left, _ = store.List(""); len(left) != 0 {
 		t.Errorf("the abandoned piece's entry should be deleted, left %+v", left)
 	}

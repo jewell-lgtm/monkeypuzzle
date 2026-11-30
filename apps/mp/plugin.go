@@ -125,9 +125,9 @@ func addPluginHelp() {
 			return
 		}
 		out := cmd.OutOrStdout()
-		fmt.Fprintln(out, "\nPlugins (mp-<name> binaries):")
+		_, _ = fmt.Fprintln(out, "\nPlugins (mp-<name> binaries):")
 		for _, n := range names {
-			fmt.Fprintf(out, "  %s\n", n)
+			_, _ = fmt.Fprintf(out, "  %s\n", n)
 		}
 	})
 }

@@ -198,7 +198,7 @@ func readBoard(ctx context.Context, mp mpRunner, store *Store, desk string) ([]R
 
 func printBoard(w io.Writer, rows []Row, now time.Time) {
 	if len(rows) == 0 {
-		fmt.Fprintln(w, "Nothing on the desk.")
+		_, _ = fmt.Fprintln(w, "Nothing on the desk.")
 		return
 	}
 	for _, r := range rows {
@@ -233,7 +233,7 @@ func printBoard(w io.Writer, rows []Row, now time.Time) {
 		if r.Stale != "" {
 			parts = append(parts, "["+r.Stale+"]")
 		}
-		fmt.Fprintln(w, mark+strings.Join(parts, "  "))
+		_, _ = fmt.Fprintln(w, mark+strings.Join(parts, "  "))
 	}
 }
 

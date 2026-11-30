@@ -48,6 +48,6 @@ func withStore(fn func(*Store) error) error {
 	if err != nil {
 		return fmt.Errorf("open desk database: %w", err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	return fn(store)
 }
