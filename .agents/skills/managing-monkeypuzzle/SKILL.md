@@ -184,7 +184,13 @@ mp desk status set done "merged #1702"
 
 `waiting_on_human` carries the exact ask and the words that unblock it. Set it
 when you stop for the human, and set `working` again when you pick the work
-back up. Statuses, the board and how the desk uses them:
+back up.
+
+Two more calls are about your own piece. `mp desk log add "<one sentence>"`
+appends to the piece's work log whenever you finish a step, make a decision or
+find something the next session needs. `mp desk brief` gives back what you
+were started with, `{"handover": "<path>"}` or `{"prompt": "…"}`: run it after
+a restart or a compacted context, before guessing at the task. Statuses, the board and how the desk uses them:
 [plugins/desk/README.md](../../../plugins/desk/README.md).
 
 ## Typical flow

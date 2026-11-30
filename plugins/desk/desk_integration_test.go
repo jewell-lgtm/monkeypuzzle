@@ -50,8 +50,9 @@ type boardJSON struct {
 }
 
 // TestDesk_EndToEnd drives the real binaries through mp's plugin dispatch:
-// start a piece with a launcher, report a status from its worktree, read the
-// board, and watch the row drop off once the piece is gone.
+// start a piece with a launcher, report a status and a log line and read the
+// brief from its worktree, read the board, and watch the row drop off once the
+// piece is gone.
 func TestDesk_EndToEnd(t *testing.T) {
 	tmp, _ := filepath.EvalSymlinks(t.TempDir())
 	e := deskEnv{t: t, bin: filepath.Join(tmp, "bin"), data: filepath.Join(tmp, "data"), cfg: filepath.Join(tmp, "cfg"), tmp: tmp}
@@ -96,6 +97,15 @@ func TestDesk_EndToEnd(t *testing.T) {
 
 	e.run(repo, "create", "--name", "unmanaged", "--skip-switch")
 	e.run(started.WorktreePath, "desk", "status", "set", "waiting_on_human", "GO for #1")
+	e.run(started.WorktreePath, "desk", "log", "add", "read the brief")
+	var log []LogEntry
+	if err := json.Unmarshal([]byte(e.run(started.WorktreePath, "desk", "log", "show")), &log); err != nil || len(log) != 1 || log[0].Text != "read the brief" {
+		t.Fatalf("log show = %+v (%v)", log, err)
+	}
+	var brief struct{ Prompt string }
+	if err := json.Unmarshal([]byte(e.run(started.WorktreePath, "desk", "brief")), &brief); err != nil || brief.Prompt != "add the thing" {
+		t.Fatalf("brief = %+v (%v)", brief, err)
+	}
 
 	var board boardJSON
 	json.Unmarshal([]byte(e.run(repo, "desk", "--desk", "t", "board", "--json")), &board)
