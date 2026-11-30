@@ -192,12 +192,12 @@ func TestStart_DefaultLauncherAndStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &fakeMP{answer: func(args []string) string {
-		switch {
-		case args[0] == "create":
+		switch args[0] {
+		case "create":
 			return `{"id":"ID1","name":"fix-login","worktree_path":"/alpha/.monkeypuzzle/pieces/fix-login","session_name":"mp/alpha/fix-login"}`
-		case args[0] == "list":
+		case "list":
 			return `{"projects":[{"name":"alpha","path":"/alpha","pieces":[{"id":"ID1","name":"fix-login"}]}]}`
-		case args[0] == "status":
+		case "status":
 			return `{"in_piece":true,"id":"ID1","piece_name":"fix-login","repo_root":"/alpha"}`
 		}
 		return `{}`
