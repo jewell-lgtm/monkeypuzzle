@@ -165,6 +165,9 @@ func MainRepoRoot(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if root, ok := linkedWorktreeMainRoot(abs); ok {
+		return root, nil
+	}
 	out, err := exec.Command("git", "-C", abs, "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
 	if err != nil {
 		return "", fmt.Errorf("%s is not inside a git repository", path)
@@ -176,6 +179,45 @@ func MainRepoRoot(path string) (string, error) {
 		root = resolved
 	}
 	return root, nil
+}
+
+// linkedWorktreeMainRoot resolves the main repo of a linked worktree root
+// from the files git itself reads, without starting a git process: path/.git
+// is a "gitdir: <common>/worktrees/<id>" file, and that directory's commondir
+// file names the shared .git. Listing a project with hundreds of pieces calls
+// this per piece, so the subprocess cost matters. Anything else (the main
+// worktree, a subdirectory, a submodule, a GIT_DIR override) reports !ok and
+// is left to git.
+func linkedWorktreeMainRoot(path string) (string, bool) {
+	if os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_COMMON_DIR") != "" {
+		return "", false
+	}
+	dotGit, err := os.ReadFile(filepath.Join(path, ".git"))
+	if err != nil {
+		return "", false
+	}
+	gitDir, ok := strings.CutPrefix(strings.TrimSpace(string(dotGit)), "gitdir:")
+	if !ok {
+		return "", false
+	}
+	gitDir = strings.TrimSpace(gitDir)
+	if !filepath.IsAbs(gitDir) {
+		gitDir = filepath.Join(path, gitDir)
+	}
+	common, err := os.ReadFile(filepath.Join(gitDir, "commondir"))
+	if err != nil {
+		return "", false
+	}
+	commonDir := strings.TrimSpace(string(common))
+	if !filepath.IsAbs(commonDir) {
+		commonDir = filepath.Join(gitDir, commonDir)
+	}
+	root := filepath.Dir(filepath.Clean(commonDir))
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", false
+	}
+	return resolved, true
 }
 
 // WorktreeDir returns the per-piece monkeypuzzle state directory inside a piece

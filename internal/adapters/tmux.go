@@ -71,6 +71,23 @@ func (t *TmuxMultiplexer) Exists(ctx context.Context, sessionName string) bool {
 	return err == nil
 }
 
+// ListSessions returns every session name in one tmux call. With no server
+// running tmux exits non-zero; that is an error here, and SessionSet reads it
+// as "no sessions", as Exists does.
+func (t *TmuxMultiplexer) ListSessions(ctx context.Context) ([]string, error) {
+	out, err := t.exec.Run(ctx, "tmux", "list-sessions", "-F", "#{session_name}")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, name := range strings.Split(string(out), "\n") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
 // InSession returns true if inside a tmux session.
 func (t *TmuxMultiplexer) InSession() bool {
 	return os.Getenv("TMUX") != ""

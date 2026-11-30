@@ -153,6 +153,41 @@ func TestMainRepoRootAndWorktreeDir(t *testing.T) {
 		t.Errorf("MainRepoRoot(worktree) = %q, want %q", got, repoResolved)
 	}
 
+	// A linked worktree resolves from its .git files alone; with git off PATH
+	// it still finds the main repo.
+	t.Run("linked worktree needs no git process", func(t *testing.T) {
+		t.Setenv("PATH", "")
+		got, err := projectdir.MainRepoRoot(wt)
+		if err != nil {
+			t.Fatalf("MainRepoRoot(worktree) without git: %v", err)
+		}
+		if got != repoResolved {
+			t.Errorf("MainRepoRoot(worktree) without git = %q, want %q", got, repoResolved)
+		}
+	})
+
+	// A subdirectory of a linked worktree is still resolved, by git.
+	sub := filepath.Join(wt, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := projectdir.MainRepoRoot(sub); err != nil || got != repoResolved {
+		t.Errorf("MainRepoRoot(worktree/sub) = %q, %v; want %q", got, err, repoResolved)
+	}
+
+	// Worktrees written with relative paths (git >= 2.48) resolve the same.
+	relWt := filepath.Join(t.TempDir(), "relwt")
+	cmd := exec.Command("git", "worktree", "add", "-q", "--relative-paths", relWt)
+	cmd.Dir = repo
+	if err := cmd.Run(); err == nil {
+		t.Run("relative worktree needs no git process", func(t *testing.T) {
+			t.Setenv("PATH", "")
+			if got, err := projectdir.MainRepoRoot(relWt); err != nil || got != repoResolved {
+				t.Errorf("MainRepoRoot(relative worktree) = %q, %v; want %q", got, err, repoResolved)
+			}
+		})
+	}
+
 	// WorktreeDir mirrors the main repo's relocation.
 	if err := projectdir.Set(repoResolved, ".DONOTCOMMIT/monkeypuzzle"); err != nil {
 		t.Fatalf("Set: %v", err)
