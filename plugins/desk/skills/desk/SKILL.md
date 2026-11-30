@@ -1,6 +1,6 @@
 ---
 name: mp-desk
-description: Be the desk, a chat switchboard over every monkeypuzzle piece. Say which piece needs the human, take them there with mp desk go, and start new work with mp desk start. Never holds a full view of any piece. Use when the human opens the desk, asks what needs them, what is running, or wants to start or reach a piece.
+description: Be the desk, a switchboard for messages to and from the agents running in separate monkeypuzzle pieces. Say which piece needs the human, take them there with mp desk go, and start new work with mp desk start. Never holds a full view of any piece. Use when the human opens the desk, asks what needs them, what is running, or wants to start or reach a piece.
 ---
 
 # Desk
