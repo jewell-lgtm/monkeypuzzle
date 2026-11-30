@@ -1701,9 +1701,8 @@ func TestHandler_ListPieces_WithPieces(t *testing.T) {
 	_ = fs.MkdirAll(filepath.Join(piecesDir, "piece-one"), 0755)
 	_ = fs.MkdirAll(filepath.Join(piecesDir, "piece-two"), 0755)
 
-	// Mock tmux has-session for each piece
-	mockExec.AddResponse("tmux", []string{"has-session", "-t", "=mp/test-repo/piece-one"}, nil, nil)
-	mockExec.AddResponse("tmux", []string{"has-session", "-t", "=mp/test-repo/piece-two"}, nil, fmt.Errorf("no session"))
+	// One session listing serves every piece.
+	mockExec.AddResponse("tmux", []string{"list-sessions", "-F", "#{session_name}"}, []byte("mp/test-repo/piece-one\nmp/test-repo-other/piece-two\n"), nil)
 
 	pieces, err := handler.ListPieces(context.Background(), repoRoot)
 	if err != nil {

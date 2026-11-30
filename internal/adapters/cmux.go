@@ -33,16 +33,39 @@ type cmuxWorkspaceList struct {
 	} `json:"workspaces"`
 }
 
+func (c *CmuxMultiplexer) workspaces(ctx context.Context) (cmuxWorkspaceList, error) {
+	var list cmuxWorkspaceList
+	out, err := c.exec.Run(ctx, "cmux", "workspace", "list", "--json")
+	if err != nil {
+		return list, fmt.Errorf("failed to list cmux workspaces: %w", err)
+	}
+	if err := json.Unmarshal(out, &list); err != nil {
+		return list, fmt.Errorf("failed to parse cmux workspace list: %w", err)
+	}
+	return list, nil
+}
+
+// ListSessions returns every titled workspace in one cmux call.
+func (c *CmuxMultiplexer) ListSessions(ctx context.Context) ([]string, error) {
+	list, err := c.workspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, w := range list.Workspaces {
+		if w.CustomTitle != nil {
+			names = append(names, *w.CustomTitle)
+		}
+	}
+	return names, nil
+}
+
 // lookupRef resolves a session name to a workspace ref ("workspace:N").
 // Returns "" when no workspace carries that custom title.
 func (c *CmuxMultiplexer) lookupRef(ctx context.Context, sessionName string) (string, error) {
-	out, err := c.exec.Run(ctx, "cmux", "workspace", "list", "--json")
+	list, err := c.workspaces(ctx)
 	if err != nil {
-		return "", fmt.Errorf("failed to list cmux workspaces: %w", err)
-	}
-	var list cmuxWorkspaceList
-	if err := json.Unmarshal(out, &list); err != nil {
-		return "", fmt.Errorf("failed to parse cmux workspace list: %w", err)
+		return "", err
 	}
 	for _, w := range list.Workspaces {
 		if w.CustomTitle != nil && *w.CustomTitle == sessionName {

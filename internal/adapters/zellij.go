@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -87,16 +88,23 @@ func (z *ZellijMultiplexer) Kill(ctx context.Context, sessionName string) error 
 // Exists checks if a tab named sessionName exists in the current session.
 // Exact line match — "mp/dearest" must not match "mp/dearest-mobileapp".
 func (z *ZellijMultiplexer) Exists(ctx context.Context, sessionName string) bool {
+	names, err := z.ListSessions(ctx)
+	return err == nil && slices.Contains(names, sessionName)
+}
+
+// ListSessions returns every tab name in one zellij call.
+func (z *ZellijMultiplexer) ListSessions(ctx context.Context) ([]string, error) {
 	out, err := z.exec.Run(ctx, "zellij", "action", "query-tab-names")
 	if err != nil {
-		return false
+		return nil, err
 	}
+	var names []string
 	for _, name := range strings.Split(string(out), "\n") {
-		if strings.TrimSpace(name) == sessionName {
-			return true
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
 		}
 	}
-	return false
+	return names, nil
 }
 
 // InSession returns true if inside a zellij session.

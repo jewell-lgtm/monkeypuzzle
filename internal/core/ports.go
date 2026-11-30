@@ -206,3 +206,30 @@ type Deps struct {
 func NewDeps(fs FS, output Output, exec Exec, http HTTPClient, loading *LoadingSignal) Deps {
 	return Deps{FS: fs, Output: output, Exec: exec, HTTP: http, Loading: loading}
 }
+
+// SessionLister is the optional Multiplexer extension for providers that can
+// enumerate every live session in one call. Read paths that check many pieces
+// use it through SessionSet instead of paying one Exists round-trip per piece.
+type SessionLister interface {
+	ListSessions(ctx context.Context) ([]string, error)
+}
+
+// SessionSet returns an existence check for many session names. When mux is a
+// SessionLister it lists once; otherwise each check falls back to Exists. A
+// failed list reports every session as absent, matching Exists, which treats
+// any provider error as "no session".
+func SessionSet(ctx context.Context, mux Multiplexer) func(sessionName string) bool {
+	lister, ok := mux.(SessionLister)
+	if !ok {
+		return func(name string) bool { return mux.Exists(ctx, name) }
+	}
+	names, err := lister.ListSessions(ctx)
+	if err != nil {
+		return func(string) bool { return false }
+	}
+	live := make(map[string]bool, len(names))
+	for _, n := range names {
+		live[n] = true
+	}
+	return func(name string) bool { return live[name] }
+}
