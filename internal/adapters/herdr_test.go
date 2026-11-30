@@ -265,3 +265,26 @@ func TestHerdrMultiplexer_RejectsMissingResult(t *testing.T) {
 		}
 	}
 }
+
+func TestHerdrMultiplexer_EnsureDetached(t *testing.T) {
+	exec := NewMockExec()
+	exec.AddResponse("herdr", []string{"workspace", "list"}, herdrListJSON(), nil)
+	exec.AddResponse("herdr", []string{"workspace", "create", "--cwd", "/w", "--label", "mp/p/x", "--no-focus"}, nil, nil)
+
+	created, err := NewHerdrMultiplexer(exec).EnsureDetached(context.Background(), "mp/p/x", "/w")
+	if err != nil || !created {
+		t.Fatalf("EnsureDetached() = %v, %v; want created", created, err)
+	}
+	for _, c := range exec.GetCalls() {
+		if len(c.Args) > 1 && c.Args[0] == "workspace" && c.Args[1] == "focus" {
+			t.Errorf("EnsureDetached must not focus, calls: %+v", exec.GetCalls())
+		}
+	}
+
+	exec = NewMockExec()
+	exec.AddResponse("herdr", []string{"workspace", "list"}, herdrListJSON(`{"workspace_id":"w1","label":"mp/p/x"}`), nil)
+	created, err = NewHerdrMultiplexer(exec).EnsureDetached(context.Background(), "mp/p/x", "/w")
+	if err != nil || created {
+		t.Fatalf("EnsureDetached() on an existing workspace = %v, %v; want not created", created, err)
+	}
+}

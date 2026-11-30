@@ -137,6 +137,8 @@ that host.
 changes when either name changes. The `id` is the stable one, so it is what an
 external system should record. mp assigns it and never interprets it — there is
 no place in mp to store a foreign system's identifier, and that is deliberate.
+Plugins (`mp <name>`, see [Plugins](/docs/commands/#plugins)) follow the same
+rule: the desk plugin keeps its status lines in its own database, keyed by id.
 
 It appears on `mp piece show`, on `mp create --json`, on `mp list --all` when
 you need every piece across registered projects, and on the hook-driven

@@ -109,6 +109,16 @@ type PaneInfo struct {
 	PID int
 }
 
+// DetachedSessions is the optional extension of Multiplexer that creates a
+// piece's session without moving the client to it, so a script or agent can
+// start work in a piece while the human stays where they are. tmux and herdr
+// implement it.
+type DetachedSessions interface {
+	// EnsureDetached creates the session in workDir when it does not exist
+	// yet and never changes focus. It reports whether it created one.
+	EnsureDetached(ctx context.Context, sessionName, workDir string) (bool, error)
+}
+
 // PaneOps is the optional pane-level extension of Multiplexer. Callers
 // type-assert into it and treat a failed assertion as "unsupported by this
 // multiplexer" — tmux and herdr implement it.

@@ -168,6 +168,25 @@ consumer can follow a piece across a rename. Useful events: `piece.created`,
 `piece.updated`, `piece.merged`, `piece.done`, `piece.abandoned`,
 `pr.created`, `pr.ready`, `agent.blocked`, `agent.done`.
 
+## Your status on the desk
+
+When `mp desk` is installed (`mp --help` lists it under Plugins), the human
+finds the piece that needs them from the desk board, which shows the line you
+report about your own piece. Keep it current whenever your next move changes,
+from the piece's worktree:
+
+```bash
+mp desk status set working "writing the migration"
+mp desk status set waiting_on_human "GO for #1702: CI green, review SHIP on abc123"
+mp desk status set blocked_on "Lily: confirms the cookie domain"
+mp desk status set done "merged #1702"
+```
+
+`waiting_on_human` carries the exact ask and the words that unblock it. Set it
+when you stop for the human, and set `working` again when you pick the work
+back up. Statuses, the board and how the desk uses them:
+[plugins/desk/README.md](../../../plugins/desk/README.md).
+
 ## Typical flow
 
 1. `mp create` — worktree + session + on-piece-create hook

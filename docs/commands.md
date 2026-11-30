@@ -1576,6 +1576,18 @@ switch (`mp switch` semantics: attaches an existing worktree, never adopts or
 creates). `--blocked` with nothing blocked exits 0 with a warning on stderr
 and no stdout output — nothing to report.
 
+```bash
+# Start a command in a piece's session without moving your client: the
+# session is created detached if it is missing, then the command is typed in.
+mp agent start -- claude "fix the login redirect"     # the piece you're in
+mp agent start --piece my-piece -- codex             # a named piece
+```
+
+`start` is how a script or another agent launches an agent in a piece while
+you stay where you are. It needs tmux or herdr, with mp running inside it, and
+refuses a piece placed on a box. One argument after `--` is typed as written;
+several are shell-quoted and joined.
+
 ### mp wait
 
 Block until agents settle — no agent `working` in the target pieces.
@@ -1642,3 +1654,24 @@ same split the repo uses for `AGENTS.md` and its `CLAUDE.md` symlink.
 
 `mp claude skill` is the pre-rename spelling. It still works and writes the
 same files, but prints a deprecation notice.
+
+## Plugins
+
+`mp <name> …` runs the binary `mp-<name>` when `<name>` is not a built-in
+command, the way `git <name>` runs `git-<name>`. mp looks next to its own
+binary first, then on `PATH`, passes the remaining arguments through, sets
+`MP_BIN` to its own path, and exits with the plugin's exit code. A plugin can
+never shadow a built-in. `mp --help` lists the plugins it finds.
+
+A plugin lives in `plugins/<name>/` in this repo and follows one contract:
+
+- It reaches mp only through mp's CLI (`--json` output) and hooks. It never
+  writes into `.monkeypuzzle/`.
+- It keeps its own state, which may be its own SQLite database, under mp's
+  data directory in `plugins/<name>/` (`MP_DATA_DIR` moves it, as it moves
+  the rest of mp's data), and its config under mp's config directory in
+  `plugins/<name>/` (`MP_CONFIG_DIR`).
+- It keys anything it stores about a piece by the piece's id
+  (`mp status --ensure-id --json`), which survives renames.
+
+The plugins in this repo are listed in [plugins/README.md](../plugins/README.md).
