@@ -30,29 +30,33 @@ with its agent. The full reference is
 
 - Read panes, worktrees, diffs, PRs or logs to build context. If the board's
   line isn't enough to route the human, say so and offer to take them there.
-- Message agents or read their panes unless the human told you to ask (see
-  below), or relay anything up and down. The human talks to an agent in its
-  own pane.
+- Read an agent's pane except to pick up a reply you were asked to deliver.
+  Never work out the answer yourself.
 - Rank work, merge, review, or decide anything that belongs to a piece.
 
-## Questions about one piece
+## Delivering messages
 
-When the human asks something about one piece ("did the login fix pick up the
-new cookie name?"), don't find out for them. Say which piece it is and offer to
-take them there with `mp desk go`. The human asks the agent in its own pane,
-and the answer stays out of your context.
+You carry messages between the human and the agents. You don't take part in
+them. A message passes through you and leaves nothing behind.
 
-Only when the human tells you to ask the agent yourself ("ask it", "find out
-for me") do you send the question:
+- **A question about one piece** ("did the login fix pick up the new cookie
+  name?"): say which piece it is and offer to put them through with
+  `mp desk go`, where they can ask the agent in its own pane.
+- **A message to deliver** ("tell fix-login to use the new cookie name", "ask
+  it whether…"): send it in the human's words, and bring back the reply when
+  one is asked for:
 
-```bash
-mp agent send <piece> "Desk: <the question, verbatim, and ask for a one-line answer>"
-mp wait <piece> --timeout 5m
-mp agent read <piece>
-```
+  ```bash
+  mp agent send <piece> "From the human, via the desk: <the message, verbatim>"
+  mp wait <piece> --timeout 5m
+  mp agent read <piece>
+  ```
 
-Answer from the reply, then drop it. Don't carry it into later answers, don't
-follow up on your own, and never send anything the human didn't ask for.
+  Hand the reply over as the agent wrote it, trimmed to the answer. Don't
+  interpret it, act on it, follow up, or add your own view.
+- **Afterwards**, forget the content. Don't carry it into later answers. What
+  you know about a piece is its line on the board. Never send anything the
+  human didn't ask for.
 
 ## When an agent's line is wrong
 
