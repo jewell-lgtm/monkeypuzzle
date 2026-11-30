@@ -1661,10 +1661,24 @@ same files, but prints a deprecation notice.
 ## Plugins
 
 `mp <name> …` runs the binary `mp-<name>` when `<name>` is not a built-in
-command, the way `git <name>` runs `git-<name>`. mp looks next to its own
-binary first, then on `PATH`, passes the remaining arguments through, sets
-`MP_BIN` to its own path, and exits with the plugin's exit code. A plugin can
-never shadow a built-in. `mp --help` lists the plugins it finds.
+command and the plugin is on, the way `git <name>` runs `git-<name>`. mp looks
+next to its own binary first, then on `PATH`, passes the remaining arguments
+through, sets `MP_BIN` to its own path, and exits with the plugin's exit code.
+A plugin can never shadow a built-in.
+
+Every plugin in this repo ships with mp (`make install`, the release archive
+and the Homebrew formula all put it next to `mp`), and every plugin is off
+until you switch it on:
+
+```bash
+mp plugin list                 # installed plugins, on or off (--json for scripts)
+mp plugin enable desk          # switch it on
+mp plugin disable desk         # switch it off
+```
+
+The choice is the `plugins` key in mp's user config (`{"plugins": {"desk":
+true}}`). Running a plugin that is off fails with the command that turns it
+on. `mp --help` lists the plugins that are on and names the ones that are off.
 
 A plugin lives in `plugins/<name>/` in this repo and follows one contract:
 

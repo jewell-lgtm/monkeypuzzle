@@ -5,6 +5,12 @@ piece, enough to tell you which piece needs you and to take you there, and
 never a full view of any one piece. The work, its context and its decisions
 stay in the piece, with its agent.
 
+It ships with mp and is off until you switch it on:
+
+```bash
+mp plugin enable desk
+```
+
 It does four things:
 
 - **start** work: create a piece and launch its agent from a prompt or a
@@ -104,6 +110,17 @@ directory, and the args after `--` are appended. It runs in the worktree, gets
 the brief on stdin (the prompt, or "Read the handover at <path> and work it."),
 and gets `MP_DESK`, `MP_DESK_PIECE`, `MP_DESK_PIECE_ID`, `MP_DESK_WORKTREE` and
 `MP_DESK_HANDOVER` in its environment. Its output goes to stderr.
+
+`start` waits for the launcher to exit, so a launcher hands the agent to a
+session and returns rather than running it in the foreground. End it with
+`mp agent start -- <agent command>`: that runs the agent in the piece's own
+tmux or herdr session, where the board sees it and `mp desk go` reaches it.
+The launcher can be written in anything; a shell script is enough:
+
+```sh
+#!/bin/sh
+exec mp agent start -- claude --model opus "$(cat)"
+```
 
 Without a launcher, `start` runs `mp agent start -- <agent> "<brief>"`: the
 desk's **agent** command (default `claude`) in the piece's session, created

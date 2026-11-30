@@ -70,7 +70,7 @@ func TestDesk_EndToEnd(t *testing.T) {
 	launcher := filepath.Join(tmp, "launcher.sh")
 	os.WriteFile(launcher, []byte("#!/bin/sh\necho \"$@\" > "+launched+"\n"), 0o755)
 	os.MkdirAll(filepath.Join(e.cfg, "plugins", "desk"), 0o755)
-	os.WriteFile(filepath.Join(e.cfg, "config.json"), []byte(`{"multiplexer":"none"}`), 0o644)
+	os.WriteFile(filepath.Join(e.cfg, "config.json"), []byte(`{"multiplexer":"none","plugins":{"desk":true}}`), 0o644)
 	os.WriteFile(filepath.Join(e.cfg, "plugins", "desk", "config.json"),
 		[]byte(`{"desks":{"t":{"launcher":["`+launcher+`","{piece_id}","{prompt}"]}}}`), 0o644)
 
