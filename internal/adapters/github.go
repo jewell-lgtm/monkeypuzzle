@@ -81,10 +81,11 @@ func (g *GitHub) CreatePR(ctx context.Context, workDir string, input PRCreateInp
 		return nil, fmt.Errorf("failed to create PR: %w%s", err, cliHint("gh", ghInstallHint))
 	}
 
-	// gh pr create outputs the PR URL
-	prURL := strings.TrimSpace(string(output))
+	// The output carries stderr too, where gh prints warnings and hints
+	// around the URL, so take the first PR URL rather than the whole text.
+	prURL := extractGitHubPRURL(string(output))
 	if prURL == "" {
-		return nil, fmt.Errorf("gh pr create returned empty output")
+		return nil, fmt.Errorf("gh pr create returned no PR URL; output: %q", strings.TrimSpace(string(output)))
 	}
 
 	// Extract PR number from URL
@@ -319,6 +320,16 @@ func (g *GitHub) PushForceWithLease(ctx context.Context, workDir string) error {
 }
 
 // extractPRNumberFromURL extracts the PR number from a GitHub PR URL
+// extractGitHubPRURL returns the first PR URL in gh output, or "".
+func extractGitHubPRURL(out string) string {
+	for _, field := range strings.Fields(out) {
+		if strings.HasPrefix(field, "https://") && strings.Contains(field, "/pull/") {
+			return field
+		}
+	}
+	return ""
+}
+
 func extractPRNumberFromURL(url string) (int, error) {
 	// URL format: https://github.com/owner/repo/pull/123
 	parts := strings.Split(url, "/")
