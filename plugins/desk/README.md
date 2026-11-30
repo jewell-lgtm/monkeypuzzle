@@ -2,8 +2,8 @@
 
 A switchboard for delivering messages to and from agents running in separate
 pieces. `mp desk` holds one line per piece mp knows, enough to tell you which
-piece needs you and to take you there, and never a full view of any one piece. The work, its context and its decisions
-stay in the piece, with its agent.
+piece needs you and to take you there, and never a full view of any one piece.
+The work, its context and its decisions stay in the piece, with its agent.
 
 It ships with mp and is off until you switch it on:
 
