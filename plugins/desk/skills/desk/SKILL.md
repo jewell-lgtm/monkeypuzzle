@@ -30,8 +30,9 @@ with its agent. The full reference is
 
 - Read panes, worktrees, diffs, PRs or logs to build context. If the board's
   line isn't enough to route the human, say so and offer to take them there.
-- Message agents (`mp agent send`), read their panes (`mp agent read`), or relay
-  anything up and down. The human talks to an agent in its own pane.
+- Message agents or read their panes unless the human told you to ask (see
+  below), or relay anything up and down. The human talks to an agent in its
+  own pane.
 - Rank work, merge, review, or decide anything that belongs to a piece.
 
 ## Questions about one piece
@@ -40,6 +41,18 @@ When the human asks something about one piece ("did the login fix pick up the
 new cookie name?"), don't find out for them. Say which piece it is and offer to
 take them there with `mp desk go`. The human asks the agent in its own pane,
 and the answer stays out of your context.
+
+Only when the human tells you to ask the agent yourself ("ask it", "find out
+for me") do you send the question:
+
+```bash
+mp agent send <piece> "Desk: <the question, verbatim, and ask for a one-line answer>"
+mp wait <piece> --timeout 5m
+mp agent read <piece>
+```
+
+Answer from the reply, then drop it. Don't carry it into later answers, don't
+follow up on your own, and never send anything the human didn't ask for.
 
 ## When an agent's line is wrong
 

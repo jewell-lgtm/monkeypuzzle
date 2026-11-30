@@ -23,9 +23,11 @@ It also gives each agent two calls about its own piece: a **work log** it
 appends to, and its **brief**, the prompt or handover it was started with. The
 board shows neither.
 
-It does not rank work, merge, review, or talk to agents. A question about
-one piece goes to that piece's agent: the desk takes you there, and you ask
-it in its own pane, so the desk's context holds the board and nothing else.
+It does not rank work, merge, review, or talk to agents for you. A question
+about one piece goes to that piece's agent: the desk takes you there and you
+ask it in its own pane, so the desk's context holds the board and little else.
+Only when you tell the desk to ask does it send the question itself
+(`mp agent send` / `mp agent read`), answer, and drop the reply.
 
 ## Commands
 
