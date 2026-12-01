@@ -401,12 +401,8 @@ func runRoot(cmd *cobra.Command, args []string) error {
 // per-project detail.
 func runGo(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
-	jsonOutput := flagGoPiecesOnly || flagDashJSON || !cli.IsStdoutTerminal() || !cli.IsTerminal()
-	load := func() ([]dashProject, error) {
-		return loadGoDashboard(ctx, flagGoCached, flagGoPiecesOnly, jsonOutput)
-	}
-	if jsonOutput {
-		projects, err := load()
+	if flagGoPiecesOnly || flagDashJSON || !cli.IsStdoutTerminal() || !cli.IsTerminal() {
+		projects, err := loadGoDashboard(ctx, flagGoCached, flagGoPiecesOnly, true)
 		if err != nil {
 			return err
 		}
@@ -415,10 +411,22 @@ func runGo(cmd *cobra.Command, args []string) error {
 		}
 		return printDashboardJSON(ctx, projects)
 	}
+	load := goDashboardLoader(ctx, flagGoCached)
 	return runDashboardTUI(ctx, func() tea.Msg {
 		projects, err := load()
 		return dashboard.RowsMsg{Rows: dashboardRows(projects), Err: err}
 	})
+}
+
+// goDashboardLoader loads the interactive picker's rows. Only the first load
+// may read the saved snapshot: the picker reloads after a lifecycle action and
+// must show what that action changed.
+func goDashboardLoader(ctx context.Context, cached bool) func() ([]dashProject, error) {
+	return func() ([]dashProject, error) {
+		projects, err := loadGoDashboard(ctx, cached, false, false)
+		cached = false
+		return projects, err
+	}
 }
 
 // guideOutsideProject handles bare `mp` outside a monkeypuzzle project: it
