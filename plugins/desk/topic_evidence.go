@@ -118,7 +118,7 @@ func resolveTopicMember(ctx context.Context, desk, id, selector, box string) (to
 			continue
 		}
 		for _, row := range rows {
-			if row.Host != "" || !(qualified && row.Name == name || !qualified && row.ID == selector) {
+			if row.Host != "" || qualified && row.Name != name || !qualified && row.ID != selector {
 				continue
 			}
 			member := topicMember{topicSource: src, ID: row.ID, Name: row.Name, Desk: desk, Topic: id}

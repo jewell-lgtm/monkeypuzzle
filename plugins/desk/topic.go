@@ -57,7 +57,7 @@ func topicCmd() *cobra.Command {
 					if wantJSON(asJSON) {
 						return cli.PrintJSON(t)
 					}
-					fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", t.ID, t.Brief)
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", t.ID, t.Brief)
 					return nil
 				})
 			},
@@ -81,7 +81,7 @@ func topicCmd() *cobra.Command {
 					return cli.PrintJSON(topics)
 				}
 				for _, t := range topics {
-					fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", t.ID, t.Brief)
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", t.ID, t.Brief)
 				}
 				return nil
 			})
@@ -108,7 +108,7 @@ func topicCmd() *cobra.Command {
 				if wantJSON(asJSON) {
 					return cli.PrintJSON(map[string]string{"topic": member.Topic, "piece_id": member.ID, "project": member.Project, "piece": member.Name, "box": member.Box})
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "%s/%s added to %s\n", member.Project, member.Name, member.Topic)
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s/%s added to %s\n", member.Project, member.Name, member.Topic)
 				return nil
 			})
 		},
@@ -129,7 +129,7 @@ func topicCmd() *cobra.Command {
 				if wantJSON(asJSON) {
 					return cli.PrintJSON(map[string]string{"topic": args[0], "piece_id": args[1]})
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "%s removed from %s\n", args[1], args[0])
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s removed from %s\n", args[1], args[0])
 				return nil
 			})
 		},
@@ -193,7 +193,7 @@ func topicCmd() *cobra.Command {
 					if wantJSON(asJSON) {
 						return cli.PrintJSON(map[string]any{"topic": topic.ID, "reply": reply, "members": view.Members})
 					}
-					fmt.Fprintln(cmd.OutOrStdout(), reply)
+					_, _ = fmt.Fprintln(cmd.OutOrStdout(), reply)
 					return nil
 				})
 			},
@@ -224,36 +224,36 @@ func printTopic(cmd *cobra.Command, asJSON bool, view topicView) error {
 		return cli.PrintJSON(view)
 	}
 	out := cmd.OutOrStdout()
-	fmt.Fprintf(out, "%s  %s\n", view.ID, view.Brief)
+	_, _ = fmt.Fprintf(out, "%s  %s\n", view.ID, view.Brief)
 	if view.RefreshedAt != nil {
-		fmt.Fprintf(out, "Plan refreshed %s\n", view.RefreshedAt.Format("2006-01-02 15:04 MST"))
+		_, _ = fmt.Fprintf(out, "Plan refreshed %s\n", view.RefreshedAt.Format("2006-01-02 15:04 MST"))
 		if view.Stale {
-			fmt.Fprintln(out, "Topic changed since the last refresh.")
+			_, _ = fmt.Fprintln(out, "Topic changed since the last refresh.")
 		}
-		fmt.Fprintf(out, "\n%s\n", view.Plan)
+		_, _ = fmt.Fprintf(out, "\n%s\n", view.Plan)
 	} else {
-		fmt.Fprintln(out, "No saved plan.")
+		_, _ = fmt.Fprintln(out, "No saved plan.")
 	}
 	for _, m := range view.Members {
 		label := m.Project + "/" + m.Name
 		if m.Box != "" {
 			label += "@" + m.Box
 		}
-		fmt.Fprintf(out, "\n%s  %s  [%s]\n", label, m.Outcome, m.ID)
+		_, _ = fmt.Fprintf(out, "\n%s  %s  [%s]\n", label, m.Outcome, m.ID)
 		if m.State != "" {
-			fmt.Fprintf(out, "  %s  %s\n", m.State, m.Line)
+			_, _ = fmt.Fprintf(out, "  %s  %s\n", m.State, m.Line)
 		}
 		if m.PRNumber != 0 {
-			fmt.Fprintf(out, "  PR #%d\n", m.PRNumber)
+			_, _ = fmt.Fprintf(out, "  PR #%d\n", m.PRNumber)
 		}
 		for _, issue := range m.Issues {
-			fmt.Fprintf(out, "  %s\n", issue)
+			_, _ = fmt.Fprintf(out, "  %s\n", issue)
 		}
 		for _, event := range m.Events {
-			fmt.Fprintf(out, "  %s  %s\n", event.At, event.Event)
+			_, _ = fmt.Fprintf(out, "  %s  %s\n", event.At, event.Event)
 		}
 		for _, line := range m.Logs {
-			fmt.Fprintf(out, "  %s\n", line)
+			_, _ = fmt.Fprintf(out, "  %s\n", line)
 		}
 	}
 	return nil

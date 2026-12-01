@@ -92,7 +92,7 @@ func buildBoard(in boardInput) (rows []Row, gone []Entry) {
 			if inTopic && (onDesk && e.Desk != m.Desk || m.Box != "") {
 				inTopic = false
 			}
-			if in.Desk != "" && !(onDesk && e.Desk == in.Desk || inTopic && m.Desk == in.Desk) {
+			if in.Desk != "" && (!onDesk || e.Desk != in.Desk) && (!inTopic || m.Desk != in.Desk) {
 				continue
 			}
 			k := key{p.Name, pc.Name}

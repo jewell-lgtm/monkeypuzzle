@@ -41,7 +41,7 @@ type topicMessage struct {
 
 func (cfg topicModelConfig) reply(ctx context.Context, input topicModelInput) (string, error) {
 	endpoint, err := url.Parse(cfg.Endpoint)
-	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && isLoopbackHost(endpoint.Hostname())) || strings.TrimSpace(cfg.Model) == "" {
+	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.Scheme != "https" && (endpoint.Scheme != "http" || !isLoopbackHost(endpoint.Hostname())) || strings.TrimSpace(cfg.Model) == "" {
 		return "", errors.New("configure topic_model with a model and an HTTPS endpoint (loopback HTTP is supported)")
 	}
 	var key string

@@ -332,7 +332,7 @@ exec sh -c "$7"
 	if got := run("show", "delivery"); strings.Contains(got, "piece on another desk") || strings.Contains(got, "box work log line") || !strings.Contains(got, "on another desk") {
 		t.Fatal(got)
 	}
-	e.run(repo, "abandon", "topic-member", "--force")
+	e.run(repo, "abandon", "topic-member", "--force", "--delete-branch")
 	e.run(repo, "create", "--name", "topic-member", "--skip-switch", "--json")
 	if got := run("show", "delivery"); !strings.Contains(got, "piece.abandoned") || !strings.Contains(got, local.ID) {
 		t.Fatal(got)
