@@ -11,7 +11,7 @@ It ships with mp and is off until you switch it on:
 mp plugin enable desk
 ```
 
-It does four things:
+Its piece commands let you:
 
 - **start** work: create a piece and launch its agent from a prompt or a
   handover, without moving your focus;
@@ -101,7 +101,7 @@ Each row joins the stored line with what mp sees live: the piece's agent state
 A line that contradicts mp is flagged rather than trusted: `working` with no
 live agent, `done` or `waiting_on_human` while the agent is working, or no
 line at all. Pieces mp no longer lists (done, abandoned, cleaned) drop off the
-desk on the next board read. A project that fails to list keeps its rows.
+desk on the next board read. A project that fails to list keeps its rows. Topic membership stays available in `topic show` after a piece leaves the board.
 
 ### go
 
@@ -111,7 +111,7 @@ on a box gets an error naming the box.
 
 ## Desks and config
 
-A desk is a named group of pieces: `pima`, `freelance`, `default`. The desk is
+A desk is a named group of pieces: `team`, `freelance`, `default`. The desk is
 `--desk`, else `$MP_DESK`, else `default_desk` in the config, else `default`.
 
 Config lives at `plugins/desk/config.json` under mp's config directory
@@ -183,3 +183,60 @@ writes to that box's database, so the laptop's board shows the box's pieces
 [skills/desk/SKILL.md](skills/desk/SKILL.md) turns a Claude or Codex session
 into the desk. Install it where your agent finds skills, e.g.
 `ln -s ~/monkeypuzzle/plugins/desk/skills/desk ~/.claude/skills/mp-desk`.
+
+## Topics
+
+A topic groups pieces that contribute to one outcome. A desk can hold topics
+spanning several repositories and machines. The desk board labels each member
+and keeps its urgency order.
+
+```bash
+mp desk topic create account-settings --brief 'Users can manage their account settings. Done when the changes are released.'
+mp desk topic add account-settings web/profile-form
+mp desk topic add account-settings api/update-profile --box build-box
+mp desk topic list
+mp desk topic show account-settings
+mp desk topic refresh account-settings
+mp desk topic ask account-settings 'What can start while the API change is in review?'
+```
+
+Use `edit <topic> --brief <text>` to change the outcome, `remove <topic>
+<piece-id>` to detach a piece, or `add --move` to change its topic. A piece can
+belong to one topic on the home desk. Its stable ID lets the topic retain
+membership after cleanup. For older pieces without an ID, run
+`mp piece show --ensure-id` in the piece before attaching it.
+
+Pick any machine to hold the desk's SQLite record. Access that same record
+from elsewhere with `mp --host <home> desk --desk <id> topic …`. The home
+desk can reach attached pieces through mp placements or SSH-registered
+projects. Install the same desk plugin version and enable it on each source
+box. The box runs the evidence reads using its local desk ID and log
+configuration. When a box is offline, its pieces remain in the topic and
+appear with unavailable evidence.
+
+Add a `topic_model` entry to the home desk's configuration for `refresh` and
+`ask`. Use a Chat Completions-compatible endpoint that returns a complete text
+reply in one response. The endpoint must use HTTPS or loopback HTTP. Set
+`api_key_env` only if the endpoint requires a bearer token.
+
+```json
+{
+  "desks": {
+    "team": {
+      "topic_model": {
+        "endpoint": "https://models.example.com/v1/chat/completions",
+        "model": "planning-model",
+        "api_key_env": "TEAM_TOPIC_API_KEY"
+      }
+    }
+  }
+}
+```
+
+Only `refresh` and `ask` contact the configured endpoint. The request sends
+the topic brief, applicable saved plan, member status, recent work-log lines,
+and selected PR and lifecycle metadata. Configure an endpoint that is
+appropriate for that content. If you configure a work-log reader, its output
+should contain only work-log lines. The model receives no tools. The desk
+saves successful refreshes in the topic, and questions leave the saved plan
+as it was. You initiate any work the topic agent recommends.

@@ -21,7 +21,7 @@ func TestStore_RoundTripAndMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	t0 := time.UnixMilli(1_700_000_000_000)
-	e := Entry{PieceID: "P1", Desk: "pima", ProjectRoot: "/r", Piece: "x", State: "working", Line: "on it", UpdatedAt: t0, StartedAt: t0, Handover: "/h.md"}
+	e := Entry{PieceID: "P1", Desk: "team", ProjectRoot: "/r", Piece: "x", State: "working", Line: "on it", UpdatedAt: t0, StartedAt: t0, Handover: "/h.md"}
 	if err := s.Put(e); err != nil {
 		t.Fatal(err)
 	}
@@ -80,18 +80,18 @@ func TestBuildBoard_OrderFlagsAndPruning(t *testing.T) {
 	var goView mpGo
 	_ = json.Unmarshal([]byte(`{"projects":[{"name":"alpha","pieces":[{"name":"waits","pr_number":12,"pr_draft":true}]}]}`), &goView)
 	entries := []Entry{
-		{PieceID: "A1", Desk: "pima", ProjectRoot: "/alpha", Piece: "waits", State: "waiting_on_human", Line: "GO for #12", UpdatedAt: t0},
-		{PieceID: "A2", Desk: "pima", ProjectRoot: "/alpha", Piece: "perm", State: "working", UpdatedAt: t0},
-		{PieceID: "A3", Desk: "pima", ProjectRoot: "/alpha", Piece: "busy", State: "working", UpdatedAt: t0},
-		{PieceID: "A5", Desk: "pima", ProjectRoot: "/alpha", Piece: "finished", State: "done", UpdatedAt: t0},
-		{PieceID: "A6", Desk: "pima", ProjectRoot: "/alpha", Piece: "ghost", State: "working", UpdatedAt: t0},
-		{PieceID: "A7", Desk: "pima", ProjectRoot: "/alpha", Piece: "blocked-on", State: "blocked_on", Line: "Lily", UpdatedAt: t0},
-		{PieceID: "GONE", Desk: "pima", ProjectRoot: "/alpha", Piece: "merged"},
-		{PieceID: "KEEP", Desk: "pima", ProjectRoot: "/broken", Piece: "unknown"},
+		{PieceID: "A1", Desk: "team", ProjectRoot: "/alpha", Piece: "waits", State: "waiting_on_human", Line: "GO for #12", UpdatedAt: t0},
+		{PieceID: "A2", Desk: "team", ProjectRoot: "/alpha", Piece: "perm", State: "working", UpdatedAt: t0},
+		{PieceID: "A3", Desk: "team", ProjectRoot: "/alpha", Piece: "busy", State: "working", UpdatedAt: t0},
+		{PieceID: "A5", Desk: "team", ProjectRoot: "/alpha", Piece: "finished", State: "done", UpdatedAt: t0},
+		{PieceID: "A6", Desk: "team", ProjectRoot: "/alpha", Piece: "ghost", State: "working", UpdatedAt: t0},
+		{PieceID: "A7", Desk: "team", ProjectRoot: "/alpha", Piece: "blocked-on", State: "blocked_on", Line: "Lily", UpdatedAt: t0},
+		{PieceID: "GONE", Desk: "team", ProjectRoot: "/alpha", Piece: "merged"},
+		{PieceID: "KEEP", Desk: "team", ProjectRoot: "/broken", Piece: "unknown"},
 		{PieceID: "A8", Desk: "other", ProjectRoot: "/alpha", Piece: "elsewhere"},
 	}
 
-	rows, gone := buildBoard(boardInput{List: list, Agents: agents, Go: goView, Entries: entries, Desk: "pima"})
+	rows, gone := buildBoard(boardInput{List: list, Agents: agents, Go: goView, Entries: entries, Desk: "team"})
 	var order []string
 	for _, r := range rows {
 		order = append(order, r.Piece)
@@ -147,11 +147,11 @@ func TestResolveDeskAndSlug(t *testing.T) {
 	if d, _ := resolveDesk("", Config{}); d != "default" {
 		t.Errorf("default desk = %q", d)
 	}
-	if d, _ := resolveDesk("", Config{DefaultDesk: "pima"}); d != "pima" {
+	if d, _ := resolveDesk("", Config{DefaultDesk: "team"}); d != "team" {
 		t.Errorf("config desk = %q", d)
 	}
 	t.Setenv("MP_DESK", "freelance")
-	if d, _ := resolveDesk("", Config{DefaultDesk: "pima"}); d != "freelance" {
+	if d, _ := resolveDesk("", Config{DefaultDesk: "team"}); d != "freelance" {
 		t.Errorf("env desk = %q", d)
 	}
 	if d, _ := resolveDesk("x", Config{}); d != "x" {
@@ -206,7 +206,7 @@ func TestStart_DefaultLauncherAndStatus(t *testing.T) {
 		return `{}`
 	}}
 	mp = f.run
-	flagDesk = "pima"
+	flagDesk = "team"
 
 	if err := runStart(context.Background(), startInput{handover: handover, json: true}); err != nil {
 		t.Fatal(err)
@@ -231,7 +231,7 @@ func TestStart_DefaultLauncherAndStatus(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if e.Desk != "pima" || e.State != "waiting_on_human" || e.Line != "GO for #3" || e.Handover != handover {
+		if e.Desk != "team" || e.State != "waiting_on_human" || e.Line != "GO for #3" || e.Handover != handover {
 			t.Errorf("entry = %+v; a status write keeps the desk and handover", e)
 		}
 		return nil
@@ -253,7 +253,7 @@ func TestStart_ConfiguredLauncherGetsArgsAndStdin(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(cfgDir, "plugins", "desk"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cfg := `{"default_desk":"pima","desks":{"pima":{"launcher":["` + script + `","--worktree","{worktree}","--piece={piece}"]}}}`
+	cfg := `{"default_desk":"team","desks":{"team":{"launcher":["` + script + `","--worktree","{worktree}","--piece={piece}"]}}}`
 	if err := os.WriteFile(filepath.Join(cfgDir, "plugins", "desk", "config.json"), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestStart_ConfiguredLauncherGetsArgsAndStdin(t *testing.T) {
 		t.Fatal(err)
 	}
 	realWT, _ := filepath.EvalSymlinks(wt)
-	want := "--worktree " + wt + " --piece=add-x --step grill\n" + realWT + "\nadd x\npima ID2\n"
+	want := "--worktree " + wt + " --piece=add-x --step grill\n" + realWT + "\nadd x\nteam ID2\n"
 	if string(data) != want {
 		t.Errorf("launcher saw:\n%s\nwant:\n%s", data, want)
 	}
@@ -301,7 +301,7 @@ func TestStore_WorkLogAndUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	t0 := time.UnixMilli(1_700_000_000_000)
-	if err := s.Put(Entry{PieceID: "P1", Desk: "pima", ProjectRoot: "/r", Piece: "x", UpdatedAt: t0, StartedAt: t0}); err != nil {
+	if err := s.Put(Entry{PieceID: "P1", Desk: "team", ProjectRoot: "/r", Piece: "x", UpdatedAt: t0, StartedAt: t0}); err != nil {
 		t.Fatal(err)
 	}
 	_ = s.Close()

@@ -504,7 +504,7 @@ func (h *Handler) AdoptPiece(ctx context.Context, input AdoptPieceInput) (PieceI
 		Content: fmt.Sprintf("Adopted branch %s as piece: %s at %s", branchToAdopt, pieceName, worktreePath),
 		Data:    info,
 	})
-	h.record(repoRoot, "piece.adopted", pieceName, branchToAdopt, nil)
+	h.record(repoRoot, "piece.adopted", pieceName, branchToAdopt, "", nil)
 
 	return info, nil
 }
@@ -1642,6 +1642,7 @@ func (h *Handler) CleanupMergedPieces(ctx context.Context, repoRoot string, opts
 		result.ReparentedChildren = reparented
 
 		// Cleanup the piece
+		metadata, _ := ReadPieceMetadata(worktreePath, h.deps.FS)
 		if err := h.removePiece(ctx, repoRoot, pieceName, worktreePath); err != nil {
 			h.deps.Output.Write(core.Message{
 				Type:    core.MsgWarning,
@@ -1654,7 +1655,11 @@ func (h *Handler) CleanupMergedPieces(ctx context.Context, repoRoot string, opts
 			Type:    core.MsgSuccess,
 			Content: fmt.Sprintf("Cleaned up: %s", pieceName),
 		})
-		h.record(repoRoot, "piece.cleaned", pieceName, branchName, map[string]any{"merged_via": mergeStatus.Method})
+		var id string
+		if metadata != nil {
+			id = metadata.ID
+		}
+		h.record(repoRoot, "piece.cleaned", pieceName, branchName, id, map[string]any{"merged_via": mergeStatus.Method})
 
 		results = append(results, result)
 	}
@@ -1924,7 +1929,7 @@ func (h *Handler) AbandonPiece(ctx context.Context, pieceName string, opts Aband
 		Content: fmt.Sprintf("Abandoned piece: %s", pieceName),
 		Data:    result,
 	})
-	h.record(repoRoot, "piece.abandoned", pieceName, branchName, map[string]any{"branch_deleted": result.BranchDeleted})
+	h.record(repoRoot, "piece.abandoned", pieceName, branchName, target.ID, map[string]any{"branch_deleted": result.BranchDeleted})
 
 	// Kill the session last. All destructive work is now done and persisted, so
 	// even if this tears down the very session we're running in, the abandon has
@@ -2155,7 +2160,7 @@ func (h *Handler) DonePiece(ctx context.Context, workDir string, input DoneInput
 		Content: fmt.Sprintf("Done with piece: %s", status.PieceName),
 		Data:    result,
 	})
-	h.record(mainRepoRoot, "piece.done", status.PieceName, branchName, map[string]any{"merged_via": mergeStatus.Method})
+	h.record(mainRepoRoot, "piece.done", status.PieceName, branchName, status.ID, map[string]any{"merged_via": mergeStatus.Method, "forced": result.Forced})
 
 	_ = h.mux.Kill(ctx, h.pieceSessionName(mainRepoRoot, status.PieceName))
 
@@ -2346,8 +2351,8 @@ func ProjectName(repoRoot string, fs core.FS) string {
 }
 
 // record appends a history event for a transition that has no hook of its own.
-func (h *Handler) record(repoRoot, event, pieceName, branch string, data map[string]any) {
-	history.Record(h.deps.Output, history.Event{Event: event, Project: h.projectName(repoRoot), Piece: pieceName, Branch: branch, Data: data})
+func (h *Handler) record(repoRoot, event, pieceName, branch, pieceID string, data map[string]any) {
+	history.Record(h.deps.Output, history.Event{Event: event, Project: h.projectName(repoRoot), Piece: pieceName, PieceID: pieceID, Branch: branch, Data: data})
 }
 
 // pieceSessionName returns the tmux session name for a piece in a repo.
@@ -2599,7 +2604,7 @@ func (h *Handler) SwitchPiece(ctx context.Context, name string) (SwitchResult, e
 	}
 
 	result := SwitchResult{Piece: *target}
-	h.record(mainRepoRoot, "piece.switched", target.Name, target.Branch, nil)
+	h.record(mainRepoRoot, "piece.switched", target.Name, target.Branch, "", nil)
 
 	// No session management: callers surface the path from the result JSON.
 	if adapters.IsNoopMultiplexer(h.mux) {
@@ -2640,7 +2645,7 @@ func (h *Handler) switchToMain(ctx context.Context, mainRepoRoot, name string) (
 			HasSession:   h.mux.Exists(ctx, sessionName),
 		},
 	}
-	h.record(mainRepoRoot, "piece.switched", name, name, nil)
+	h.record(mainRepoRoot, "piece.switched", name, name, "", nil)
 
 	// No session management: callers surface the path from the result JSON.
 	if adapters.IsNoopMultiplexer(h.mux) {

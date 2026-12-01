@@ -23,6 +23,7 @@ type Config struct {
 
 // DeskConfig is one desk's settings.
 type DeskConfig struct {
+	TopicModel topicModelConfig `json:"topic_model,omitzero"`
 	// Launcher starts the agent for `mp desk start`. Each element is one
 	// argument (no shell); {worktree} {piece} {piece_id} {project}
 	// {handover} {prompt} {desk} are filled in, and a leading ~/ is the home

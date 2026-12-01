@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -266,7 +267,7 @@ func launch(ctx context.Context, dc DeskConfig, v launchVars, extra []string) ([
 // runDeskCommand runs one of a desk's configured commands (the launcher, or a
 // log command) for a piece: placeholders filled in, in the piece's worktree,
 // with the MP_DESK_* variables set. It returns the command it ran.
-func runDeskCommand(ctx context.Context, template []string, v launchVars, extra []string, stdin string, stdout *os.File, env []string) ([]string, error) {
+func runDeskCommand(ctx context.Context, template []string, v launchVars, extra []string, stdin string, stdout io.Writer, env []string) ([]string, error) {
 	argv := expandLauncher(template, map[string]string{
 		"desk": v.desk, "worktree": v.worktree, "piece": v.piece, "piece_id": v.pieceID,
 		"project": v.project, "handover": v.handover, "prompt": v.prompt,

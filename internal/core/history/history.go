@@ -134,8 +134,10 @@ func Record(out core.Output, ev Event) {
 
 // ReadOptions filters Read. Zero values mean "no filter".
 type ReadOptions struct {
-	Project string
-	Piece   string
+	// PieceIDs limits results to durable IDs and excludes legacy events without one.
+	PieceIDs map[string]bool
+	Project  string
+	Piece    string
 	// Event matches exactly, or by prefix with a trailing "*" ("pr.*").
 	Event string
 	Since time.Time
@@ -181,6 +183,9 @@ func Read(opts ReadOptions) ([]Event, error) {
 }
 
 func (o ReadOptions) matches(ev Event) bool {
+	if o.PieceIDs != nil && (ev.PieceID == "" || !o.PieceIDs[ev.PieceID]) {
+		return false
+	}
 	if o.Project != "" && ev.Project != o.Project {
 		return false
 	}

@@ -51,6 +51,7 @@ func decode[T any](out []byte, err error) (T, error) {
 
 // mpPiece is one row of `mp list --flat --all --json`.
 type mpPiece struct {
+	Parent       string `json:"parent"`
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	WorktreePath string `json:"worktree_path"`
