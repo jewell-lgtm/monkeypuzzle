@@ -37,6 +37,7 @@ a piece. For a question about one piece, the desk usually puts you through
 mp desk start --handover ~/notes/fix-login.md        # piece named fix-login
 mp desk start --prompt "add dark mode" --project web
 mp desk start --handover h.md -- --step grill        # args after -- go to the launcher
+mp desk start --piece fix-login --handover h.md      # a piece that already exists
 
 mp desk status set working "writing the migration"   # from the piece's worktree
 mp desk status set waiting_on_human "GO for #1702: merge after CI"
@@ -54,6 +55,10 @@ mp desk go fix-login          # piece, project/piece, or piece id
 
 Every command takes `--desk <id>`. Output is JSON when stdout is not a
 terminal, or with `--json`.
+
+`start` creates the piece. With `--piece` it takes one that already exists,
+puts it on the desk and launches its agent; a piece already on this desk gets
+the new brief and a new launch. A piece on another desk is refused.
 
 ### Statuses
 
@@ -110,7 +115,7 @@ A desk is a named group of pieces: `pima`, `freelance`, `default`. The desk is
 `--desk`, else `$MP_DESK`, else `default_desk` in the config, else `default`.
 
 Config lives at `plugins/desk/config.json` under mp's config directory
-(`~/.config/monkeypuzzle/` on Linux, `~/Library/Application Support/monkeypuzzle/`
+(`~/.config/monkeypuzzle/` on Linux, `~/Library/Preferences/monkeypuzzle/`
 on macOS, `MP_CONFIG_DIR` to move it):
 
 ```json
@@ -143,6 +148,19 @@ The launcher can be written in anything; a shell script is enough:
 #!/bin/sh
 exec mp agent start -- claude --model opus "$(cat)"
 ```
+
+**log** sends the work log somewhere other than the desk's database, for a
+team that keeps it in the handover or a ticket:
+
+```json
+"work": { "log": { "add": ["~/bin/worklog.sh", "add", "{handover}"],
+                   "show": ["~/bin/worklog.sh", "show", "{handover}"] } }
+```
+
+Both are written like the launcher and run in the piece's worktree with the
+same placeholders and variables. `add` gets each `mp desk log add` line on
+stdin and its time (RFC 3339) in `MP_DESK_LOG_AT`, and the line is not stored
+in the database. `show` prints the log for `mp desk log show`.
 
 Without a launcher, `start` runs `mp agent start -- <agent> "<brief>"`: the
 desk's **agent** command (default `claude`) in the piece's session, created
