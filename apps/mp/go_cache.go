@@ -110,7 +110,7 @@ func writeGoDashboard(path string, projects []dashProject, started time.Time) er
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
+	defer func() { _ = os.Remove(file.Name()) }()
 	writeErr := json.NewEncoder(file).Encode(projects)
 	closeErr := file.Close()
 	if writeErr != nil {
