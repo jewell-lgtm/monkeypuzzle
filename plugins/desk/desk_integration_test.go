@@ -277,12 +277,26 @@ exec sh -c "$7"
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"Topic reply"},"finish_reason":"stop"}]}`)
+		content := "Topic reply"
+		if strings.Contains(string(input), `\"question\"`) {
+			content = "Topic answer"
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"`+content+`"},"finish_reason":"stop"}]}`)
 	}))
 	defer model.Close()
 	writeDeskConfig(e, Config{Desks: map[string]DeskConfig{"t": {TopicModel: topicModelConfig{Endpoint: model.URL, Model: "test"}, Launcher: []string{"true"}}}})
 	run := func(args ...string) string {
 		return e.run(repo, append([]string{"desk", "--desk", "t", "topic"}, args...)...)
+	}
+	savedPlan := func() string {
+		var view topicView
+		if err := json.Unmarshal([]byte(run("show", "delivery", "--json")), &view); err != nil {
+			t.Fatal(err)
+		}
+		if view.RefreshedAt == nil {
+			return view.Plan
+		}
+		return view.RefreshedAt.String() + " " + view.Plan
 	}
 	e.run(repo, "desk", "--desk", "t", "start", "--piece", "topic-member", "--prompt", "private piece brief")
 	e.run(local.WorktreePath, "desk", "--desk", "t", "log", "add", "member log line")
@@ -308,17 +322,22 @@ exec sh -c "$7"
 	if !sawPrevious.Load() {
 		t.Fatal("second refresh omitted previous plan")
 	}
-	before := run("list")
-	run("ask", "delivery", "what next?")
-	if got := run("list"); got != before {
+	before := savedPlan()
+	if !strings.Contains(before, "Topic reply") {
+		t.Fatalf("refresh did not save the plan: %q", before)
+	}
+	if got := run("ask", "delivery", "what next?"); !strings.Contains(got, "Topic answer") {
+		t.Fatal(got)
+	}
+	if got := savedPlan(); got != before {
 		t.Fatalf("ask changed saved plan: %s", got)
 	}
 	failure.Store(true)
 	if out, err := e.try(repo, "desk", "--desk", "t", "topic", "refresh", "delivery"); err == nil || !strings.Contains(out, "HTTP 502") {
 		t.Fatalf("expected provider failure, got %v %s", err, out)
 	}
-	if got := run("list"); got != before {
-		t.Fatal("failed refresh changed saved plan")
+	if got := savedPlan(); got != before {
+		t.Fatalf("failed refresh changed saved plan: %s", got)
 	}
 
 	mustWrite(down, "offline", 0o644)
