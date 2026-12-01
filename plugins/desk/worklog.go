@@ -3,7 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -29,7 +32,8 @@ func logCmd() *cobra.Command {
 		Use:   "add <text...>",
 		Short: "Append one line to the piece's work log",
 		Long: `Append one line to the piece's work log: what you did, decided or found,
-in a sentence. The log stays with the piece on the desk and is deleted with it.`,
+in a sentence. The log stays with the piece on the desk and is deleted with it,
+unless the desk's config sends it elsewhere (log.add).`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			text := strings.TrimSpace(strings.Join(args, " "))
@@ -53,7 +57,12 @@ in a sentence. The log stays with the piece on the desk and is deleted with it.`
 					return err
 				}
 				entry := LogEntry{At: now(), Text: text}
-				if err := s.AppendLog(e.PieceID, entry.At, entry.Text); err != nil {
+				if add := cfg.Desks[e.Desk].Log.Add; len(add) > 0 {
+					env := []string{"MP_DESK_LOG_AT=" + entry.At.Format(time.RFC3339)}
+					if _, err := runDeskCommand(cmd.Context(), add, logVars(e, show), nil, text+"\n", os.Stderr, env); err != nil {
+						return fmt.Errorf("log command: %w", err)
+					}
+				} else if err := s.AppendLog(e.PieceID, entry.At, entry.Text); err != nil {
 					return err
 				}
 				if wantJSON(asJSON) {
@@ -77,7 +86,21 @@ in a sentence. The log stays with the piece on the desk and is deleted with it.`
 			if err != nil {
 				return err
 			}
+			cfg, err := loadConfig()
+			if err != nil {
+				return err
+			}
 			return withStore(func(s *Store) error {
+				e, err := s.Get(p.ID)
+				if err != nil && !errors.Is(err, errNotFound) {
+					return err
+				}
+				if lc := cfg.Desks[e.Desk].Log; len(lc.Show) > 0 {
+					_, err := runDeskCommand(cmd.Context(), lc.Show, logVars(e, p), nil, "", os.Stdout, nil)
+					return err
+				} else if len(lc.Add) > 0 {
+					return fmt.Errorf("desk %s keeps its work log outside the desk (log.add) and has no log.show command to read it", e.Desk)
+				}
 				entries, err := s.Log(p.ID, last)
 				if err != nil {
 					return err
@@ -98,6 +121,13 @@ in a sentence. The log stays with the piece on the desk and is deleted with it.`
 	show.Flags().IntVarP(&last, "last", "n", 0, "Only the last n lines")
 	cmd.AddCommand(add, show)
 	return cmd
+}
+
+func logVars(e Entry, show mpPieceShow) launchVars {
+	return launchVars{
+		desk: e.Desk, worktree: show.WorktreePath, piece: e.Piece, pieceID: e.PieceID,
+		project: filepath.Base(e.ProjectRoot), handover: e.Handover, prompt: e.Prompt,
+	}
 }
 
 func briefCmd() *cobra.Command {

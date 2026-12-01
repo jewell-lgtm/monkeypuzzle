@@ -34,6 +34,15 @@ func (e deskEnv) run(dir string, args ...string) string {
 	return string(out)
 }
 
+// try is run for a call that may fail: it returns the combined output and the error.
+func (e deskEnv) try(dir string, args ...string) (string, error) {
+	cmd := exec.Command(filepath.Join(e.bin, "mp"), args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "MP_DATA_DIR="+e.data, "MP_CONFIG_DIR="+e.cfg, "MP_DESK=")
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
@@ -70,10 +79,20 @@ func TestDesk_EndToEnd(t *testing.T) {
 	launched := filepath.Join(tmp, "launched")
 	launcher := filepath.Join(tmp, "launcher.sh")
 	os.WriteFile(launcher, []byte("#!/bin/sh\necho \"$@\" > "+launched+"\n"), 0o755)
+	logger := filepath.Join(tmp, "logger.sh")
+	os.WriteFile(logger, []byte(`#!/bin/sh
+if [ "$1" = add ]; then
+  [ -n "$MP_DESK_LOG_AT" ] && printf -- '- %s\n' "$(cat)" >> "$2"
+else
+  cat "$2"
+fi
+`), 0o755)
 	os.MkdirAll(filepath.Join(e.cfg, "plugins", "desk"), 0o755)
 	os.WriteFile(filepath.Join(e.cfg, "config.json"), []byte(`{"multiplexer":"none","plugins":{"desk":true}}`), 0o644)
 	os.WriteFile(filepath.Join(e.cfg, "plugins", "desk", "config.json"),
-		[]byte(`{"desks":{"t":{"launcher":["`+launcher+`","{piece_id}","{prompt}"]}}}`), 0o644)
+		[]byte(`{"desks":{"t":{"launcher":["`+launcher+`","{piece_id}","{prompt}"]},
+			"h":{"launcher":["`+launcher+`","{piece}","{handover}"],
+				"log":{"add":["`+logger+`","add","{handover}"],"show":["`+logger+`","show","{handover}"]}}}}`), 0o644)
 
 	repo := filepath.Join(tmp, "alpha")
 	os.MkdirAll(repo, 0o755)
@@ -116,6 +135,33 @@ func TestDesk_EndToEnd(t *testing.T) {
 	if len(board.Pieces) != 2 || board.Pieces[1].Piece != "unmanaged" || board.Pieces[1].Stale != "no status" {
 		t.Fatalf("board --all = %+v", board.Pieces)
 	}
+
+	handover := filepath.Join(tmp, "unmanaged.md")
+	os.WriteFile(handover, []byte("# Unmanaged\n"), 0o644)
+	if out, err := e.try(repo, "desk", "--desk", "h", "start", "--name", "unmanaged", "--handover", handover); err == nil || !strings.Contains(out, "--piece") {
+		t.Fatalf("starting an existing piece without --piece should point at --piece, got %v: %s", err, out)
+	}
+	var taken startResult
+	if err := json.Unmarshal([]byte(e.run(repo, "desk", "--desk", "h", "start", "--piece", "unmanaged", "--handover", handover, "--json")), &taken); err != nil {
+		t.Fatal(err)
+	}
+	if taken.Piece != "unmanaged" || taken.PieceID == "" || taken.LaunchError != "" {
+		t.Fatalf("start --piece = %+v", taken)
+	}
+	if got, _ := os.ReadFile(launched); strings.TrimSpace(string(got)) != "unmanaged "+handover {
+		t.Errorf("launcher argv for an existing piece = %q", got)
+	}
+	if out, err := e.try(repo, "desk", "--desk", "t", "start", "--piece", "unmanaged", "--prompt", "x"); err == nil || !strings.Contains(out, "is on desk h") {
+		t.Fatalf("a piece on another desk should be refused, got %v: %s", err, out)
+	}
+	e.run(taken.WorktreePath, "desk", "log", "add", "wrote it down")
+	if got, _ := os.ReadFile(handover); string(got) != "# Unmanaged\n- wrote it down\n" {
+		t.Errorf("log add should go through the desk's log command, handover = %q", got)
+	}
+	if got := e.run(taken.WorktreePath, "desk", "log", "show"); got != "# Unmanaged\n- wrote it down\n" {
+		t.Errorf("log show should run the desk's show command, got %q", got)
+	}
+	e.run(taken.WorktreePath, "desk", "status", "clear")
 
 	e.run(repo, "abandon", "add-thing", "--force")
 	board = boardJSON{}
