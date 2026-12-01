@@ -10,19 +10,23 @@ import os
 from pathlib import Path
 import pty
 import select
+import shlex
 import struct
+import sys
 import tempfile
 import termios
 import threading
 import time
 
+track = sys.argv[1:] == ["track"]
 open_script = Path(__file__).resolve().parent.parent / "scripts" / "open.sh"
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    for state in ("saved", "fresh"):
+    for state, names in (("saved", ["tracked-piece", "saved-piece"]),
+                         ("fresh", ["fresh-piece", "tracked-piece"])):
         project = {
             "name": "demo", "path": str(tmp), "exists": True, "is_project": True,
-            "pieces": [{"name": f"{state}-piece", "worktree_path": str(tmp)}],
+            "pieces": [{"name": name, "worktree_path": str(tmp)} for name in names],
         }
         (tmp / f"{state}.json").write_text(json.dumps({"projects": [project]}))
     mp = tmp / "mp"
@@ -30,12 +34,15 @@ with tempfile.TemporaryDirectory() as tmp:
 set -eu
 cd "$(dirname "$0")"
 case "$*" in
-    "go --pieces-only --cached") cat saved.json ;;
+    "go --pieces-only --cached")
+        if [[ -e refreshed ]]; then cat fresh.json; else cat saved.json; fi ;;
     "go --pieces-only")
         touch refreshing
         while [[ ! -e release ]]; do sleep 0.05; done
+        touch refreshed
         cat fresh.json ;;
-    "switch --project demo --piece fresh-piece") touch switched ;;
+    "switch --project demo --piece fresh-piece"|"switch --project demo --piece tracked-piece")
+        printf '%s\n' "$5" > switched ;;
     *) exit 2 ;;
 esac
 ''')
@@ -45,7 +52,11 @@ esac
     if pid == 0:
         env = dict(os.environ, HERDR_ENV="1", MP_PLUGIN_BIN=str(mp), TERM="xterm-256color")
         env.pop("MP_PLUGIN_FILTER", None)
-        env.pop("FZF_DEFAULT_OPTS", None)
+        if track:
+            focus = shlex.quote(str(tmp / "focus"))
+            env["FZF_DEFAULT_OPTS"] = f"--bind 'focus:execute-silent(echo {{3}} > {focus})'"
+        else:
+            env.pop("FZF_DEFAULT_OPTS", None)
         env.pop("FZF_DEFAULT_OPTS_FILE", None)
         os.execvpe("bash", ["bash", str(open_script)], env)
 
@@ -89,15 +100,31 @@ esac
         fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
         wait_for(lambda: shown_since(0, b"saved-piece"), "saved rows were not shown")
         wait_for(lambda: (tmp / "refreshing").exists(), "picker did not start a fresh query")
-        # A filter typed while the refresh runs matches the refreshed rows.
-        mark = screen_mark()
-        os.write(terminal, b"fresh-piece")
-        wait_for(lambda: shown_since(mark, b"0/2"), "filter was not applied to the saved rows")
-        mark = screen_mark()
-        (tmp / "release").touch()
-        wait_for(lambda: shown_since(mark, b"1/2"), "refreshed rows did not keep the filter")
+        if track:
+            # Select a piece while the slow query runs, then move it to a
+            # different list position in the fresh snapshot.
+            focus = tmp / "focus"
+            os.write(terminal, b"\x1b[A")
+            wait_for(lambda: focus.exists() and focus.read_text().strip() == "tracked-piece",
+                     "the tracked piece could not be highlighted before the reload")
+            mark = screen_mark()
+            (tmp / "release").touch()
+            wait_for(lambda: shown_since(mark, b"fresh-piece"), "picker did not display refreshed rows")
+            expected_piece = "tracked-piece"
+        else:
+            # A filter typed while the refresh runs matches the refreshed rows.
+            mark = screen_mark()
+            os.write(terminal, b"fresh-piece")
+            wait_for(lambda: shown_since(mark, b"0/3"), "filter was not applied to the saved rows")
+            mark = screen_mark()
+            (tmp / "release").touch()
+            wait_for(lambda: shown_since(mark, b"1/3"), "refreshed rows did not keep the filter")
+            expected_piece = "fresh-piece"
         os.write(terminal, b"\r")
-        wait_for(lambda: (tmp / "switched").exists(), "fresh row did not reach mp switch", 5)
+        result = tmp / "switched"
+        wait_for(lambda: result.exists() and result.read_text().strip() != "",
+                 "fresh row did not reach mp switch")
+        assert result.read_text().strip() == expected_piece, result.read_text()
     finally:
         finished.set()
         (tmp / "release").touch()

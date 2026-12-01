@@ -28,8 +28,10 @@ And with `mp config set multiplexer herdr`, `mp agent list` / `mp wait` /
 | `adopt`                      | Popup picker over adoptable local/remote branches → `mp switch --branch` adopts one as a piece. |
 | `blocked`                    | No popup: `mp agent focus --blocked --all` jumps straight to the most urgent blocked agent across every registered project. |
 
-The `open` picker shows the last saved piece list as soon as it opens and
-refreshes it in place. The first open queries the list to populate the cache.
+With fzf 0.73 or newer, the `open` picker shows the saved piece list as soon as
+it opens and refreshes it in place, keeping the highlighted piece if it still
+exists. The first open, or an open with fzf 0.71 or 0.72, queries before showing
+the list.
 
 The `open` picker is also how you start a piece: whatever you type is a
 name as much as a filter, so `alpha/new-thing` — or a bare `new-thing` from

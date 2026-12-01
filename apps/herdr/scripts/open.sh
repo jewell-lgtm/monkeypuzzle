@@ -7,8 +7,8 @@
 # that matches nothing (or ctrl-o) creates the piece instead, and ctrl-d /
 # ctrl-x end a piece's life through finish.sh.
 #
-# `open.sh rows` queries mp, updates its cache and prints fresh fzf rows. It
-# is the reload command for the initial refresh and the lifecycle keys.
+# The startup refresh runs in the background. fzf tracks the current piece
+# across the short reload once the fresh snapshot is ready.
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./helpers.sh
@@ -46,12 +46,25 @@ rows() {
 	build_rows <<<"$go_json"
 }
 
+# fzf 0.73 fixed background transforms that emit a reload action.
+supports_background_reload() {
+	local version
+	version="$(fzf --version)"
+	[[ "$version" =~ ^([0-9]+)\.([0-9]+) ]] && (( BASH_REMATCH[1] > 0 || BASH_REMATCH[2] >= 73 ))
+}
+
 main() {
 	set -euo pipefail
-	if [[ "${1:-}" == "rows" ]]; then
-		rows
-		return
-	fi
+	case "${1:-}" in
+		rows) rows; return ;;
+		cached-rows) "$(mp_bin)" go --pieces-only --cached | build_rows; return ;;
+		refresh)
+			if "$(mp_bin)" go --pieces-only >/dev/null; then
+				printf 'reload-sync(bash "%s/open.sh" cached-rows)\n' "$DIR"
+			fi
+			return
+			;;
+	esac
 	ensure_env
 
 	# The fzf key bindings re-invoke mp and finish.sh from a plain sh, so the
@@ -61,10 +74,11 @@ main() {
 	local go_json latest_json rows projects reload out rc=0 query key selection proj piece
 	local startup=()
 	reload="bash \"$DIR/open.sh\" rows"
-	if [[ -z "${MP_PLUGIN_FILTER+x}" ]] && go_json="$("$MP_PLUGIN_BIN" go --pieces-only --cached 2>/dev/null)"; then
-		# Wait for fzf to finish reading the initial rows before starting the
-		# reload. Keep them selectable until the new list is ready.
-		startup=(--bind "load:unbind(load)+reload-sync($reload)")
+	if [[ -z "${MP_PLUGIN_FILTER+x}" ]] && supports_background_reload &&
+		go_json="$("$MP_PLUGIN_BIN" go --pieces-only --cached 2>/dev/null)"; then
+		# Read the saved rows before the start event. Query in the background
+		# so tracking does not block input while Git is running.
+		startup=(--sync --track --id-nth=2,3 --bind "start:bg-transform(bash \"$DIR/open.sh\" refresh)")
 	else
 		go_json="$("$MP_PLUGIN_BIN" go --pieces-only)"
 	fi
@@ -77,8 +91,8 @@ main() {
 		--with-nth=1 \
 		--prompt='piece> ' \
 		--header='enter open · ^O create what you typed · ^D done · ^X abandon' \
-		--bind "ctrl-d:execute(bash \"$DIR/finish.sh\" done {2} {3} {5})+reload-sync($reload)" \
-		--bind "ctrl-x:execute(bash \"$DIR/finish.sh\" abandon {2} {3} {5})+reload-sync($reload)" \
+		--bind "ctrl-d:bg-cancel+execute(bash \"$DIR/finish.sh\" done {2} {3} {5})+reload-sync($reload)" \
+		--bind "ctrl-x:bg-cancel+execute(bash \"$DIR/finish.sh\" abandon {2} {3} {5})+reload-sync($reload)" \
 		--preview='git -C {4} -c color.ui=always status -sb 2>/dev/null; echo; git -C {4} log --oneline -5 2>/dev/null' \
 		--preview-window='right,50%')" || rc=$?
 	# 1 is "typed a name that matches nothing" — a create, not a failure.
