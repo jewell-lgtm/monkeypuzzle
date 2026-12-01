@@ -177,7 +177,7 @@ func runStart(ctx context.Context, in startInput) error {
 		fmt.Printf("Started %s/%s on desk %s\n", projectName, created.Name, desk)
 	}
 	if launchErr != nil {
-		return fmt.Errorf("piece created, launch failed: %w", launchErr)
+		return fmt.Errorf("%s is on desk %s, but its launch failed: %w", created.Name, desk, launchErr)
 	}
 	return nil
 }

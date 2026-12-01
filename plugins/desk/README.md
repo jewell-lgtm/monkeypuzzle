@@ -115,7 +115,7 @@ A desk is a named group of pieces: `pima`, `freelance`, `default`. The desk is
 `--desk`, else `$MP_DESK`, else `default_desk` in the config, else `default`.
 
 Config lives at `plugins/desk/config.json` under mp's config directory
-(`~/.config/monkeypuzzle/` on Linux, `~/Library/Application Support/monkeypuzzle/`
+(`~/.config/monkeypuzzle/` on Linux, `~/Library/Preferences/monkeypuzzle/`
 on macOS, `MP_CONFIG_DIR` to move it):
 
 ```json
