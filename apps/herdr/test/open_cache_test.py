@@ -18,7 +18,8 @@ import termios
 import threading
 import time
 
-track = sys.argv[1:] == ["track"]
+mode = sys.argv[1] if len(sys.argv) > 1 else "filter"
+track = mode in ("track", "retype")
 open_script = Path(__file__).resolve().parent.parent / "scripts" / "open.sh"
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
@@ -111,6 +112,18 @@ esac
             (tmp / "release").touch()
             wait_for(lambda: shown_since(mark, b"fresh-piece"), "picker did not display refreshed rows")
             expected_piece = "tracked-piece"
+            if mode == "retype":
+                # Tracking ends with the reload, so a filter typed afterwards
+                # ranks the list as usual. fzf marks tracking with +T or +t
+                # on its info line.
+                mark = screen_mark()
+                os.write(terminal, b"piece")
+                wait_for(lambda: shown_since(mark, b"2/3"), "filter was not applied to the refreshed rows")
+                time.sleep(0.3)
+                with screen_lock:
+                    shown = bytes(screen[mark:])
+                assert b"+T" not in shown and b"+t" not in shown, "tracking outlived the reload"
+                expected_piece = focus.read_text().strip()
         else:
             # A filter typed while the refresh runs matches the refreshed rows.
             mark = screen_mark()
@@ -119,6 +132,10 @@ esac
             mark = screen_mark()
             (tmp / "release").touch()
             wait_for(lambda: shown_since(mark, b"1/3"), "refreshed rows did not keep the filter")
+            time.sleep(0.3)
+            with screen_lock:
+                shown = bytes(screen[mark:])
+            assert b"+T" not in shown and b"+t" not in shown, "reload left tracking on"
             expected_piece = "fresh-piece"
         os.write(terminal, b"\r")
         result = tmp / "switched"

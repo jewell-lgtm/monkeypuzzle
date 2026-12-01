@@ -7,8 +7,9 @@
 # that matches nothing (or ctrl-o) creates the piece instead, and ctrl-d /
 # ctrl-x end a piece's life through finish.sh.
 #
-# The startup refresh runs in the background. fzf tracks the current piece
-# across the short reload once the fresh snapshot is ready.
+# The startup refresh runs in the background. Once the fresh snapshot is
+# saved, fzf reloads it and tracks the highlighted piece across that reload
+# only. Typing a filter afterwards moves the cursor as fzf normally does.
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./helpers.sh
@@ -60,8 +61,17 @@ main() {
 		cached-rows) "$(mp_bin)" go --pieces-only --cached | build_rows; return ;;
 		refresh)
 			if "$(mp_bin)" go --pieces-only >/dev/null; then
-				printf 'reload-sync(bash "%s/open.sh" cached-rows)\n' "$DIR"
+				printf 'transform(bash "%s/open.sh" reload-saved)\n' "$DIR"
 			fi
+			return
+			;;
+		reload-saved)
+			# track-current with no match under the cursor would turn on
+			# global tracking, which untrack-current cannot turn off.
+			if (( ${FZF_MATCH_COUNT:-0} > 0 )); then
+				printf 'track-current+'
+			fi
+			printf 'reload-sync(bash "%s/open.sh" cached-rows)\n' "$DIR"
 			return
 			;;
 	esac
@@ -77,8 +87,9 @@ main() {
 	if [[ -z "${MP_PLUGIN_FILTER+x}" ]] && supports_background_reload &&
 		go_json="$("$MP_PLUGIN_BIN" go --pieces-only --cached 2>/dev/null)"; then
 		# Read the saved rows before the start event. Query in the background
-		# so tracking does not block input while Git is running.
-		startup=(--sync --track --id-nth=2,3 --bind "start:bg-transform(bash \"$DIR/open.sh\" refresh)")
+		# so tracking blocks input only for the reload of the saved snapshot.
+		# shellcheck disable=SC2054 # --id-nth takes a comma-separated field list
+		startup=(--sync --id-nth=2,3 --bind "start:bg-transform(bash \"$DIR/open.sh\" refresh)" --bind "load:untrack-current")
 	else
 		go_json="$("$MP_PLUGIN_BIN" go --pieces-only)"
 	fi
