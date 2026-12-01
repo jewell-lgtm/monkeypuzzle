@@ -1,7 +1,7 @@
 // mp-desk is the desk plugin: a switchboard for messages to and from the agents
 // running in separate pieces. It starts work in a piece, keeps the one-line
 // status each agent reports about itself, and shows a board of pieces, the ones
-// that need the human first. It never reads a piece's work; `mp desk go` hands the human to the piece.
+// that need the human first. Topics use desk evidence to plan across pieces.
 package main
 
 import (
@@ -32,7 +32,7 @@ Pieces belong to a desk (--desk, $MP_DESK, default_desk in config, else
 
 func main() {
 	rootCmd.PersistentFlags().StringVar(&flagDesk, "desk", "", "Desk id (default: $MP_DESK, then default_desk in config, then \"default\")")
-	rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), briefCmd(), boardCmd(), goCmd())
+	rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), briefCmd(), boardCmd(), goCmd(), topicCmd())
 	if err := rootCmd.ExecuteContext(context.Background()); err != nil {
 		os.Exit(1)
 	}

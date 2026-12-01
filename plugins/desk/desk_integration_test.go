@@ -4,17 +4,24 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/jewell-lgtm/monkeypuzzle/internal/adapters"
+	piececmd "github.com/jewell-lgtm/monkeypuzzle/internal/core/piece"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
 type deskEnv struct {
 	t                   *testing.T
 	bin, data, cfg, tmp string
+	env                 []string
 }
 
 func (e deskEnv) run(dir string, args ...string) string {
@@ -22,9 +29,10 @@ func (e deskEnv) run(dir string, args ...string) string {
 	cmd := exec.Command(filepath.Join(e.bin, "mp"), args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(),
-		"MP_DATA_DIR="+e.data, "MP_CONFIG_DIR="+e.cfg, "MP_DESK=",
+		"MP_DATA_DIR="+e.data, "MP_CONFIG_DIR="+e.cfg, "MP_DESK=", "MP_HISTORY_FILE="+filepath.Join(e.data, "history.jsonl"),
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.com")
+	cmd.Env = append(cmd.Env, e.env...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -32,6 +40,16 @@ func (e deskEnv) run(dir string, args ...string) string {
 		e.t.Fatalf("mp %v in %s: %v\n%s%s", args, dir, err, out, stderr.String())
 	}
 	return string(out)
+}
+
+// try is run for a call that may fail: it returns the combined output and the error.
+func (e deskEnv) try(dir string, args ...string) (string, error) {
+	cmd := exec.Command(filepath.Join(e.bin, "mp"), args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "MP_DATA_DIR="+e.data, "MP_CONFIG_DIR="+e.cfg, "MP_DESK=", "MP_HISTORY_FILE="+filepath.Join(e.data, "history.jsonl"))
+	cmd.Env = append(cmd.Env, e.env...)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
 }
 
 func git(t *testing.T, dir string, args ...string) {
@@ -70,10 +88,20 @@ func TestDesk_EndToEnd(t *testing.T) {
 	launched := filepath.Join(tmp, "launched")
 	launcher := filepath.Join(tmp, "launcher.sh")
 	os.WriteFile(launcher, []byte("#!/bin/sh\necho \"$@\" > "+launched+"\n"), 0o755)
+	logger := filepath.Join(tmp, "logger.sh")
+	os.WriteFile(logger, []byte(`#!/bin/sh
+if [ "$1" = add ]; then
+  [ -n "$MP_DESK_LOG_AT" ] && printf -- '- %s\n' "$(cat)" >> "$2"
+else
+  cat "$2"
+fi
+`), 0o755)
 	os.MkdirAll(filepath.Join(e.cfg, "plugins", "desk"), 0o755)
 	os.WriteFile(filepath.Join(e.cfg, "config.json"), []byte(`{"multiplexer":"none","plugins":{"desk":true}}`), 0o644)
 	os.WriteFile(filepath.Join(e.cfg, "plugins", "desk", "config.json"),
-		[]byte(`{"desks":{"t":{"launcher":["`+launcher+`","{piece_id}","{prompt}"]}}}`), 0o644)
+		[]byte(`{"desks":{"t":{"launcher":["`+launcher+`","{piece_id}","{prompt}"]},
+			"h":{"launcher":["`+launcher+`","{piece}","{handover}"],
+				"log":{"add":["`+logger+`","add","{handover}"],"show":["`+logger+`","show","{handover}"]}}}}`), 0o644)
 
 	repo := filepath.Join(tmp, "alpha")
 	os.MkdirAll(repo, 0o755)
@@ -117,12 +145,40 @@ func TestDesk_EndToEnd(t *testing.T) {
 		t.Fatalf("board --all = %+v", board.Pieces)
 	}
 
+	handover := filepath.Join(tmp, "unmanaged.md")
+	os.WriteFile(handover, []byte("# Unmanaged\n"), 0o644)
+	if out, err := e.try(repo, "desk", "--desk", "h", "start", "--name", "unmanaged", "--handover", handover); err == nil || !strings.Contains(out, "--piece") {
+		t.Fatalf("starting an existing piece without --piece should point at --piece, got %v: %s", err, out)
+	}
+	var taken startResult
+	if err := json.Unmarshal([]byte(e.run(repo, "desk", "--desk", "h", "start", "--piece", "unmanaged", "--handover", handover, "--json")), &taken); err != nil {
+		t.Fatal(err)
+	}
+	if taken.Piece != "unmanaged" || taken.PieceID == "" || taken.LaunchError != "" {
+		t.Fatalf("start --piece = %+v", taken)
+	}
+	if got, _ := os.ReadFile(launched); strings.TrimSpace(string(got)) != "unmanaged "+handover {
+		t.Errorf("launcher argv for an existing piece = %q", got)
+	}
+	if out, err := e.try(repo, "desk", "--desk", "t", "start", "--piece", "unmanaged", "--prompt", "x"); err == nil || !strings.Contains(out, "is on desk h") {
+		t.Fatalf("a piece on another desk should be refused, got %v: %s", err, out)
+	}
+	e.run(taken.WorktreePath, "desk", "log", "add", "wrote it down")
+	if got, _ := os.ReadFile(handover); string(got) != "# Unmanaged\n- wrote it down\n" {
+		t.Errorf("log add should go through the desk's log command, handover = %q", got)
+	}
+	if got := e.run(taken.WorktreePath, "desk", "log", "show"); got != "# Unmanaged\n- wrote it down\n" {
+		t.Errorf("log show should run the desk's show command, got %q", got)
+	}
+	e.run(taken.WorktreePath, "desk", "status", "clear")
+
 	e.run(repo, "abandon", "add-thing", "--force")
 	board = boardJSON{}
 	json.Unmarshal([]byte(e.run(repo, "desk", "--desk", "t", "board", "--json")), &board)
 	if len(board.Pieces) != 0 {
 		t.Fatalf("an abandoned piece should drop off, board = %+v", board.Pieces)
 	}
+	testDeskTopic(t, e, repo)
 	var left []Entry
 	store, err := openStore(filepath.Join(e.data, "plugins", "desk", "desk.sqlite3"))
 	if err != nil {
@@ -132,4 +188,173 @@ func TestDesk_EndToEnd(t *testing.T) {
 	if left, _ = store.List(""); len(left) != 0 {
 		t.Errorf("the abandoned piece's entry should be deleted, left %+v", left)
 	}
+}
+
+func testDeskTopic(t *testing.T, e deskEnv, repo string) {
+	t.Helper()
+	var local, placed mpCreated
+	if err := json.Unmarshal([]byte(e.run(repo, "create", "--name", "topic-member", "--skip-switch", "--json")), &local); err != nil {
+		t.Fatal(err)
+	}
+
+	// The box has its own registry, config, history and desk database.
+	box := e
+	box.data = filepath.Join(e.tmp, "box-data")
+	box.cfg = filepath.Join(e.tmp, "box-config")
+	boxRepo := filepath.Join(e.tmp, "beta")
+	mustWrite := func(path, text string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(boxRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	git(t, boxRepo, "init", "-b", "main")
+	git(t, boxRepo, "commit", "--allow-empty", "-m", "init")
+	mustWrite(filepath.Join(box.cfg, "config.json"), `{"multiplexer":"none","plugins":{"desk":true}}`, 0o644)
+	box.run(boxRepo, "init", "--name", "beta", "--pr-provider", "github")
+	git(t, boxRepo, "add", ".monkeypuzzle")
+	git(t, boxRepo, "commit", "-m", "configure project")
+	if err := json.Unmarshal([]byte(box.run(boxRepo, "create", "--name", "remote-member", "--skip-switch", "--json")), &placed); err != nil {
+		t.Fatal(err)
+	}
+	reader := filepath.Join(e.tmp, "reader")
+	mustWrite(reader, "#!/bin/sh\nprintf '%s\\n' 'box work log line'\n", 0o755)
+	writeDeskConfig := func(e deskEnv, cfg any) {
+		t.Helper()
+		data, err := json.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustWrite(filepath.Join(e.cfg, "plugins", "desk", "config.json"), string(data), 0o644)
+	}
+	writeDeskConfig(box, Config{Desks: map[string]DeskConfig{"t": {Log: LogConfig{Show: []string{reader}}}}})
+	box.run(placed.WorktreePath, "desk", "--desk", "t", "status", "set", "waiting_on_human", "review the box")
+
+	if err := piececmd.UpdatePlacements(repo, adapters.NewOSFS(""), func(p piececmd.Placements) error {
+		p["remote-member"] = piececmd.Placement{Box: "build-box", RemoteProject: boxRepo, RemotePath: placed.WorktreePath}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	down := filepath.Join(e.tmp, "box-offline")
+	ssh := `#!/bin/sh
+[ ! -f "$TEST_BOX_DOWN" ] || exit 255
+[ "$#" -eq 7 ] || exit 2
+[ "$6" = build-box ] || exit 2
+export MP_DATA_DIR="$TEST_BOX_DATA" MP_CONFIG_DIR="$TEST_BOX_CONFIG" MP_HISTORY_FILE="$TEST_BOX_DATA/history.jsonl"
+exec sh -c "$7"
+`
+	mustWrite(filepath.Join(e.bin, "ssh"), ssh, 0o755)
+	e.env = append(e.env, "PATH="+e.bin+string(os.PathListSeparator)+os.Getenv("PATH"), "MP_REMOTE_BIN="+filepath.Join(e.bin, "mp"),
+		"TEST_BOX_DATA="+box.data, "TEST_BOX_CONFIG="+box.cfg, "TEST_BOX_DOWN="+down)
+
+	var calls atomic.Int32
+	var failure atomic.Bool
+	sawPrevious := atomic.Bool{}
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		input, _ := io.ReadAll(r.Body)
+		for _, want := range []string{"deliver a larger outcome", "topic-member", "member log line", "box work log line"} {
+			if !strings.Contains(string(input), want) {
+				t.Errorf("model input missing %q in %s", want, input)
+			}
+		}
+		for _, forbidden := range []string{"private piece brief", `"tools"`, boxRepo, local.WorktreePath, "piece on another desk"} {
+			if strings.Contains(string(input), forbidden) {
+				t.Errorf("model input contains %q", forbidden)
+			}
+		}
+		if strings.Contains(string(input), "previous_plan") {
+			sawPrevious.Store(true)
+		}
+		if failure.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		content := "Topic reply"
+		if strings.Contains(string(input), `\"question\"`) {
+			content = "Topic answer"
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"`+content+`"},"finish_reason":"stop"}]}`)
+	}))
+	defer model.Close()
+	writeDeskConfig(e, Config{Desks: map[string]DeskConfig{"t": {TopicModel: topicModelConfig{Endpoint: model.URL, Model: "test"}, Launcher: []string{"true"}}}})
+	run := func(args ...string) string {
+		return e.run(repo, append([]string{"desk", "--desk", "t", "topic"}, args...)...)
+	}
+	savedPlan := func() string {
+		var view topicView
+		if err := json.Unmarshal([]byte(run("show", "delivery", "--json")), &view); err != nil {
+			t.Fatal(err)
+		}
+		if view.RefreshedAt == nil {
+			return view.Plan
+		}
+		return view.RefreshedAt.String() + " " + view.Plan
+	}
+	e.run(repo, "desk", "--desk", "t", "start", "--piece", "topic-member", "--prompt", "private piece brief")
+	e.run(local.WorktreePath, "desk", "--desk", "t", "log", "add", "member log line")
+	e.run(local.WorktreePath, "desk", "--desk", "t", "status", "set", "working", "coding")
+	run("create", "delivery", "--brief", "deliver a larger outcome")
+	run("add", "delivery", local.ID)
+	run("add", "delivery", "alpha/remote-member")
+	var board boardJSON
+	if err := json.Unmarshal([]byte(e.run(repo, "desk", "--desk", "t", "board", "--json")), &board); err != nil {
+		t.Fatal(err)
+	}
+	if len(board.Pieces) != 2 || board.Pieces[0].PieceID != placed.ID || !board.Pieces[0].NeedsYou ||
+		board.Pieces[0].Topic != "delivery" || board.Pieces[1].Topic != "delivery" {
+		t.Fatalf("topic board: %+v", board.Pieces)
+	}
+	if calls.Load() != 0 {
+		t.Fatal("board should never call the model")
+	}
+	if got := run("refresh", "delivery"); !strings.Contains(got, "Topic reply") {
+		t.Fatal(got)
+	}
+	run("refresh", "delivery")
+	if !sawPrevious.Load() {
+		t.Fatal("second refresh omitted previous plan")
+	}
+	before := savedPlan()
+	if !strings.Contains(before, "Topic reply") {
+		t.Fatalf("refresh did not save the plan: %q", before)
+	}
+	if got := run("ask", "delivery", "what next?"); !strings.Contains(got, "Topic answer") {
+		t.Fatal(got)
+	}
+	if got := savedPlan(); got != before {
+		t.Fatalf("ask changed saved plan: %s", got)
+	}
+	failure.Store(true)
+	if out, err := e.try(repo, "desk", "--desk", "t", "topic", "refresh", "delivery"); err == nil || !strings.Contains(out, "HTTP 502") {
+		t.Fatalf("expected provider failure, got %v %s", err, out)
+	}
+	if got := savedPlan(); got != before {
+		t.Fatalf("failed refresh changed saved plan: %s", got)
+	}
+
+	mustWrite(down, "offline", 0o644)
+	if got := run("show", "delivery"); !strings.Contains(got, "source unavailable") || !strings.Contains(got, "member log line") {
+		t.Fatal(got)
+	}
+	if err := os.Remove(down); err != nil {
+		t.Fatal(err)
+	}
+	box.run(placed.WorktreePath, "desk", "--desk", "private", "status", "set", "working", "piece on another desk")
+	if got := run("show", "delivery"); strings.Contains(got, "piece on another desk") || strings.Contains(got, "box work log line") || !strings.Contains(got, "on another desk") {
+		t.Fatal(got)
+	}
+	e.run(repo, "abandon", "topic-member", "--force", "--delete-branch")
+	e.run(repo, "create", "--name", "topic-member", "--skip-switch", "--json")
+	if got := run("show", "delivery"); !strings.Contains(got, "piece.abandoned") || !strings.Contains(got, local.ID) {
+		t.Fatal(got)
+	}
+	e.run(repo, "desk", "board", "--all", "--json")
 }

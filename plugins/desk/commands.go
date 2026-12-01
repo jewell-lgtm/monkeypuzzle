@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,13 +24,15 @@ var now = time.Now
 // --- start -----------------------------------------------------------------
 
 func startCmd() *cobra.Command {
-	var handover, prompt, project, name, parent, remote string
+	var handover, prompt, project, name, piece, parent, remote string
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "start (--handover <path> | --prompt <text>) [flags] [-- <launcher args>]",
-		Short: "Create a piece and launch its agent",
+		Short: "Create a piece, or take an existing one, and launch its agent",
 		Long: `Create a piece (mp create --skip-switch), put it on the desk, and launch its
-agent with the desk's launcher, without moving your focus.
+agent with the desk's launcher, without moving your focus. --piece takes a
+piece that already exists instead of creating one; starting a piece that is
+already on this desk records the new brief and launches again.
 
 --handover names a brief the agent reads; --prompt is the brief itself. The
 args after -- go to the launcher (a configured launcher can take e.g.
@@ -43,8 +46,11 @@ args after -- go to the launcher (a configured launcher can take e.g.
 			if dash := cmd.ArgsLenAtDash(); dash > 0 {
 				return errors.New("put launcher args after --")
 			}
+			if piece != "" && (name != "" || parent != "" || remote != "") {
+				return errors.New("--piece takes an existing piece: --name, --parent and --remote are for creating one")
+			}
 			return runStart(cmd.Context(), startInput{
-				handover: handover, prompt: prompt, project: project, name: name,
+				handover: handover, prompt: prompt, project: project, name: name, piece: piece,
 				parent: parent, remote: remote, extra: extra, json: asJSON,
 			})
 		},
@@ -54,6 +60,7 @@ args after -- go to the launcher (a configured launcher can take e.g.
 	f.StringVar(&prompt, "prompt", "", "The brief itself, when there is no handover")
 	f.StringVar(&project, "project", "", "Registered project (name or path); default: the current directory's")
 	f.StringVar(&name, "name", "", "Piece name (default: from the handover's file name, or derived from the prompt by mp)")
+	f.StringVar(&piece, "piece", "", "Existing piece to start, instead of creating one")
 	f.StringVar(&parent, "parent", "", "Parent piece to branch from")
 	f.StringVar(&remote, "remote", "", "Place the piece on this ssh box (mp create --remote)")
 	f.BoolVar(&asJSON, "json", false, "Output JSON even on a terminal")
@@ -61,9 +68,9 @@ args after -- go to the launcher (a configured launcher can take e.g.
 }
 
 type startInput struct {
-	handover, prompt, project, name, parent, remote string
-	extra                                           []string
-	json                                            bool
+	handover, prompt, project, name, piece, parent, remote string
+	extra                                                  []string
+	json                                                   bool
 }
 
 type startResult struct {
@@ -109,29 +116,20 @@ func runStart(ctx context.Context, in startInput) error {
 		}
 	}
 
-	var args []string
-	if in.project != "" {
-		args = append(args, "--project", in.project)
+	var created mpCreated
+	if in.piece != "" {
+		created, err = existingPiece(ctx, in.project, in.piece)
+	} else {
+		created, err = createPiece(ctx, in)
+		if err != nil && strings.Contains(err.Error(), "piece already exists") {
+			return fmt.Errorf("%w: pass --piece to start the existing piece", err)
+		}
 	}
-	args = append(args, "create", "--skip-switch", "--json")
-	if in.name != "" {
-		args = append(args, "--name", in.name)
-	}
-	if in.prompt != "" {
-		args = append(args, "--prompt", in.prompt)
-	}
-	if in.parent != "" {
-		args = append(args, "--parent", in.parent)
-	}
-	if in.remote != "" {
-		args = append(args, "--remote", in.remote)
-	}
-	created, err := decode[mpCreated](mp(ctx, "", nil, args...))
 	if err != nil {
 		return err
 	}
 	if created.ID == "" {
-		return fmt.Errorf("mp create gave piece %q no id", created.Name)
+		return fmt.Errorf("mp gave piece %q no id", created.Name)
 	}
 
 	projectName, projectRoot, host, err := locateByID(ctx, created.ID)
@@ -144,7 +142,19 @@ func runStart(ctx context.Context, in startInput) error {
 		State: "working", Line: "started by the desk", UpdatedAt: t,
 		Handover: in.handover, Prompt: in.prompt, StartedAt: t,
 	}
-	if err := withStore(func(s *Store) error { return s.Put(entry) }); err != nil {
+	if err := withStore(func(s *Store) error {
+		old, err := s.Get(created.ID)
+		switch {
+		case errors.Is(err, errNotFound):
+		case err != nil:
+			return err
+		case old.Desk != desk:
+			return fmt.Errorf("%s is on desk %s: take it off there first (mp desk --desk %s status clear --piece %s)", created.Name, old.Desk, old.Desk, created.Name)
+		default:
+			entry.StartedAt = old.StartedAt
+		}
+		return s.Put(entry)
+	}); err != nil {
 		return err
 	}
 
@@ -168,9 +178,48 @@ func runStart(ctx context.Context, in startInput) error {
 		fmt.Printf("Started %s/%s on desk %s\n", projectName, created.Name, desk)
 	}
 	if launchErr != nil {
-		return fmt.Errorf("piece created, launch failed: %w", launchErr)
+		return fmt.Errorf("%s is on desk %s, but its launch failed: %w", created.Name, desk, launchErr)
 	}
 	return nil
+}
+
+func createPiece(ctx context.Context, in startInput) (mpCreated, error) {
+	var args []string
+	if in.project != "" {
+		args = append(args, "--project", in.project)
+	}
+	args = append(args, "create", "--skip-switch", "--json")
+	if in.name != "" {
+		args = append(args, "--name", in.name)
+	}
+	if in.prompt != "" {
+		args = append(args, "--prompt", in.prompt)
+	}
+	if in.parent != "" {
+		args = append(args, "--parent", in.parent)
+	}
+	if in.remote != "" {
+		args = append(args, "--remote", in.remote)
+	}
+	return decode[mpCreated](mp(ctx, "", nil, args...))
+}
+
+// existingPiece resolves a piece that already exists, giving it an id if it
+// has none.
+func existingPiece(ctx context.Context, project, piece string) (mpCreated, error) {
+	var args []string
+	if project != "" {
+		args = append(args, "--project", project)
+	}
+	args = append(args, "status", "--ensure-id", "--json", "--piece", piece)
+	show, err := decode[mpPieceShow](mp(ctx, "", nil, args...))
+	if err != nil {
+		return mpCreated{}, err
+	}
+	if !show.InPiece || show.ID == "" {
+		return mpCreated{}, fmt.Errorf("no piece %q", piece)
+	}
+	return mpCreated{ID: show.ID, Name: show.PieceName, WorktreePath: show.WorktreePath}, nil
 }
 
 // locateByID finds a piece's project in mp's full listing.
@@ -197,20 +246,7 @@ type launchVars struct {
 // command it ran.
 func launch(ctx context.Context, dc DeskConfig, v launchVars, extra []string) ([]string, error) {
 	if len(dc.Launcher) > 0 {
-		argv := expandLauncher(dc.Launcher, map[string]string{
-			"desk": v.desk, "worktree": v.worktree, "piece": v.piece, "piece_id": v.pieceID,
-			"project": v.project, "handover": v.handover, "prompt": v.prompt,
-		}, extra)
-		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-		if v.host == "" {
-			cmd.Dir = v.worktree
-		}
-		cmd.Stdin = strings.NewReader(v.prompt + "\n")
-		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-		cmd.Env = append(os.Environ(),
-			"MP_DESK="+v.desk, "MP_DESK_PIECE="+v.piece, "MP_DESK_PIECE_ID="+v.pieceID,
-			"MP_DESK_WORKTREE="+v.worktree, "MP_DESK_HANDOVER="+v.handover)
-		return argv, cmd.Run()
+		return runDeskCommand(ctx, dc.Launcher, v, extra, v.prompt+"\n", os.Stderr, nil)
 	}
 	if v.host != "" {
 		return nil, fmt.Errorf("%s is on %s: configure a launcher for desk %q, or start the agent on the box", v.piece, v.host, v.desk)
@@ -226,6 +262,26 @@ func launch(ctx context.Context, dc DeskConfig, v launchVars, extra []string) ([
 	argv = append(argv, v.prompt)
 	_, err := mp(ctx, v.worktree, nil, argv...)
 	return append([]string{"mp"}, argv...), err
+}
+
+// runDeskCommand runs one of a desk's configured commands (the launcher, or a
+// log command) for a piece: placeholders filled in, in the piece's worktree,
+// with the MP_DESK_* variables set. It returns the command it ran.
+func runDeskCommand(ctx context.Context, template []string, v launchVars, extra []string, stdin string, stdout io.Writer, env []string) ([]string, error) {
+	argv := expandLauncher(template, map[string]string{
+		"desk": v.desk, "worktree": v.worktree, "piece": v.piece, "piece_id": v.pieceID,
+		"project": v.project, "handover": v.handover, "prompt": v.prompt,
+	}, extra)
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	if v.host == "" {
+		cmd.Dir = v.worktree
+	}
+	cmd.Stdin = strings.NewReader(stdin)
+	cmd.Stdout, cmd.Stderr = stdout, os.Stderr
+	cmd.Env = append(append(os.Environ(),
+		"MP_DESK="+v.desk, "MP_DESK_PIECE="+v.piece, "MP_DESK_PIECE_ID="+v.pieceID,
+		"MP_DESK_WORKTREE="+v.worktree, "MP_DESK_HANDOVER="+v.handover), env...)
+	return argv, cmd.Run()
 }
 
 // --- status ------------------------------------------------------------------

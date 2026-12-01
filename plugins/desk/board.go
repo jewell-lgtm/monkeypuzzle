@@ -13,6 +13,7 @@ import (
 // Row is one piece on the board: enough to know whether it needs the human,
 // and nothing about how its work is going inside.
 type Row struct {
+	Topic       string    `json:"topic,omitempty"`
 	Desk        string    `json:"desk,omitempty"`
 	Project     string    `json:"project"`
 	ProjectPath string    `json:"project_path"`
@@ -38,6 +39,7 @@ type boardInput struct {
 	Agents  mpAgentList
 	Go      mpGo
 	Entries []Entry
+	Topics  map[string]topicMember
 	// Desk limits the board to that desk's pieces; "" means every piece mp
 	// knows, with the desk's status where there is one.
 	Desk string
@@ -86,7 +88,11 @@ func buildBoard(in boardInput) (rows []Row, gone []Entry) {
 			if pc.ID == "" {
 				onDesk = false
 			}
-			if in.Desk != "" && (!onDesk || e.Desk != in.Desk) {
+			m, inTopic := in.Topics[pc.ID]
+			if inTopic && (onDesk && e.Desk != m.Desk || m.Box != "") {
+				inTopic = false
+			}
+			if in.Desk != "" && (!onDesk || e.Desk != in.Desk) && (!inTopic || m.Desk != in.Desk) {
 				continue
 			}
 			k := key{p.Name, pc.Name}
@@ -108,6 +114,9 @@ func buildBoard(in boardInput) (rows []Row, gone []Entry) {
 			if onDesk {
 				r.Desk, r.State, r.Line, r.UpdatedAt = e.Desk, e.State, e.Line, e.UpdatedAt
 			}
+			if inTopic {
+				r.Desk, r.Topic = m.Desk, m.Topic
+			}
 			r.rank, r.NeedsYou, r.Stale = classify(r.State, r.Agent, a.Status != "")
 			rows = append(rows, r)
 		}
@@ -117,6 +126,11 @@ func buildBoard(in boardInput) (rows []Row, gone []Entry) {
 			gone = append(gone, e)
 		}
 	}
+	sortBoard(rows)
+	return rows, gone
+}
+
+func sortBoard(rows []Row) {
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].rank != rows[j].rank {
 			return rows[i].rank < rows[j].rank
@@ -126,7 +140,6 @@ func buildBoard(in boardInput) (rows []Row, gone []Entry) {
 		}
 		return rows[i].Project+"/"+rows[i].Piece < rows[j].Project+"/"+rows[j].Piece
 	})
-	return rows, gone
 }
 
 func severity(status string) int {
@@ -187,7 +200,24 @@ func readBoard(ctx context.Context, mp mpRunner, store *Store, desk string) ([]R
 	if err != nil {
 		return nil, err
 	}
-	rows, gone := buildBoard(boardInput{List: list, Agents: agents, Go: goView, Entries: entries, Desk: desk})
+	var entriesQuery string
+	var args []any
+	if desk != "" {
+		entriesQuery = " WHERE desk=?"
+		args = append(args, desk)
+	}
+	members, err := listTopicMembers(store.db, entriesQuery, args...)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]topicMember{}
+	for _, m := range members {
+		byID[m.ID] = m
+	}
+	rows, gone := buildBoard(boardInput{List: list, Agents: agents, Go: goView, Entries: entries, Desk: desk, Topics: byID})
+	if len(members) > 0 {
+		rows = addRemoteTopicRows(ctx, rows, members)
+	}
 	for _, e := range gone {
 		if err := store.Delete(e.PieceID); err != nil {
 			return nil, err
@@ -212,6 +242,9 @@ func printBoard(w io.Writer, rows []Row, now time.Time) {
 			name += "@" + r.Host
 		}
 		parts = append(parts, name)
+		if r.Topic != "" {
+			parts = append(parts, "["+r.Topic+"]")
+		}
 		if r.PRNumber != 0 {
 			pr := fmt.Sprintf("#%d", r.PRNumber)
 			if r.PRDraft {
@@ -247,4 +280,56 @@ func age(d time.Duration) string {
 		return fmt.Sprintf("%dh", int(d.Hours()))
 	}
 	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+// The existing board sees placement links, including links without piece IDs.
+// Only a matching source reply can replace a link with a live topic row.
+func addRemoteTopicRows(ctx context.Context, rows []Row, members []topicMember) []Row {
+	byDesk := map[string][]topicMember{}
+	for _, m := range members {
+		if m.Box != "" {
+			byDesk[m.Desk] = append(byDesk[m.Desk], m)
+		}
+	}
+	if len(byDesk) == 0 {
+		return rows
+	}
+	type key struct{ project, piece, box string }
+	replacements := map[key]bool{}
+	var remote []Row
+	for desk, members := range byDesk {
+		evidence := readMemberEvidence(ctx, desk, members, false)
+		for _, m := range members {
+			item := evidence[m.ID]
+			switch item.Outcome {
+			case "active":
+				replacements[key{m.Project, item.Name, m.Box}] = true
+			case "source unavailable", "desk status unavailable":
+			default:
+				continue
+			}
+			r := Row{
+				Project: m.Project, ProjectPath: m.Root, Piece: item.Name, PieceID: m.ID,
+				Topic: m.Topic, Desk: m.Desk, Host: m.Box, State: item.State, Line: item.Line,
+				Agent: item.Agent, PRNumber: item.PRNumber, PRDraft: item.PRDraft,
+			}
+			if item.UpdatedAt != nil {
+				r.UpdatedAt = *item.UpdatedAt
+			}
+			r.rank, r.NeedsYou, r.Stale = classify(r.State, r.Agent, r.Agent != "")
+			if item.Outcome != "active" {
+				r.Stale = item.Outcome
+			}
+			remote = append(remote, r)
+		}
+	}
+	kept := rows[:0]
+	for _, r := range rows {
+		if !replacements[key{r.Project, r.Piece, r.Host}] {
+			kept = append(kept, r)
+		}
+	}
+	rows = append(kept, remote...)
+	sortBoard(rows)
+	return rows
 }

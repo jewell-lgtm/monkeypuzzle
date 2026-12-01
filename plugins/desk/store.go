@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS log (
 	at       INTEGER NOT NULL,
 	text     TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS log_piece ON log(piece_id, at);`}
+CREATE INDEX IF NOT EXISTS log_piece ON log(piece_id, at);`, topicMigration}
 
 var schemaVersion = len(migrations)
 
