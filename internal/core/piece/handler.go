@@ -2420,6 +2420,7 @@ func (h *Handler) ListPieces(ctx context.Context, repoRoot string) ([]PieceListI
 	// to special-case before it can iterate.
 	pieces := make([]PieceListItem, 0, len(entries))
 	sessionLive := core.SessionSet(ctx, h.mux)
+	projectName := h.projectName(repoRoot)
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -2427,7 +2428,7 @@ func (h *Handler) ListPieces(ctx context.Context, repoRoot string) ([]PieceListI
 
 		name := entry.Name()
 		worktreePath := filepath.Join(piecesDir, name)
-		sessionName := h.pieceSessionName(repoRoot, name)
+		sessionName := session.Name(projectName, name)
 
 		// Get modification time
 		info, err := entry.Info()

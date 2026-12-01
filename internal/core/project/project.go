@@ -160,15 +160,21 @@ func pathMissing(path string) bool {
 // Hidden bookkeeping rows (see registry.Project.Hidden) are skipped; ListAll
 // includes them.
 func List() ([]Info, error) {
-	return list(false)
+	return list(false, true)
 }
 
 // ListAll is List including hidden rows.
 func ListAll() ([]Info, error) {
-	return list(true)
+	return list(true, true)
 }
 
-func list(all bool) ([]Info, error) {
+// ListForPiecePicker skips probing the main worktree's branch, which piece
+// pickers don't display.
+func ListForPiecePicker() ([]Info, error) {
+	return list(false, false)
+}
+
+func list(all, withBranch bool) ([]Info, error) {
 	reg, err := registry.Load()
 	if err != nil {
 		return nil, err
@@ -179,7 +185,7 @@ func list(all bool) ([]Info, error) {
 	}
 	out := make([]Info, 0, len(projects))
 	for _, p := range projects {
-		out = append(out, enrich(p))
+		out = append(out, enrich(p, withBranch))
 	}
 	return out, nil
 }
@@ -195,7 +201,7 @@ func Get(nameOrPath string) (Info, bool, error) {
 	if !ok {
 		return Info{}, false, nil
 	}
-	return enrich(p), true, nil
+	return enrich(p, true), true, nil
 }
 
 // Describe returns the enriched Info for a project at the given repo root,
@@ -204,10 +210,10 @@ func Get(nameOrPath string) (Info, bool, error) {
 // registered yet. Callers should gate this on registry.IsProject(root).
 func Describe(root string) Info {
 	name, _ := registry.ProjectName(root)
-	return enrich(registry.Project{Name: name, Path: root})
+	return enrich(registry.Project{Name: name, Path: root}, true)
 }
 
-func enrich(p registry.Project) Info {
+func enrich(p registry.Project, withBranch bool) Info {
 	info := Info{Name: p.Name, Path: p.Path, Host: p.Host, Hidden: p.Hidden, LinkedFrom: p.LinkedFrom}
 	if p.Host != "" {
 		// Validated at add time; live state would need an ssh round-trip per
@@ -222,8 +228,10 @@ func enrich(p registry.Project) Info {
 	}
 	info.Exists = true
 	info.IsProject = registry.IsProject(p.Path)
-	if b, err := currentBranch(p.Path); err == nil {
-		info.Branch = b
+	if withBranch {
+		if b, err := currentBranch(p.Path); err == nil {
+			info.Branch = b
+		}
 	}
 	info.PieceCount = pieceCount(p.Path)
 	return info

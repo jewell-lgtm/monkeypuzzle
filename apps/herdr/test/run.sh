@@ -517,5 +517,15 @@ else
 	skip "pane terminal test" "needs python3"
 fi
 
+if have python3 && have jq && have fzf; then
+	if python3 "$SCRIPTS/../test/open_cache_test.py"; then
+		ok "open picker: displays saved rows and reloads them in place"
+	else
+		fail "open picker: displays saved rows and reloads them in place" "see Python assertion above"
+	fi
+else
+	skip "open picker cache test" "needs python3, jq and fzf"
+fi
+
 printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [[ "$FAIL" -eq 0 ]]

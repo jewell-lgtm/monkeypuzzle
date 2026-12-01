@@ -7,14 +7,14 @@
 # that matches nothing (or ctrl-o) creates the piece instead, and ctrl-d /
 # ctrl-x end a piece's life through finish.sh.
 #
-# `open.sh rows` prints the fzf rows and exits; that is the reload command the
-# lifecycle keys use (a shell function can't be an fzf reload target).
+# `open.sh rows` queries mp, updates its cache and prints fresh fzf rows. It
+# is the reload command for the initial refresh and the lifecycle keys.
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./helpers.sh
 source "$DIR/helpers.sh"
 
-# build_rows reads `mp go --json` on stdin and writes TAB-separated fzf rows:
+# build_rows reads `mp go --pieces-only` on stdin and writes TAB-separated fzf rows:
 #   <display>\t<project>\t<piece>\t<worktree>\t<project-path>
 # One "(main)" row per existing project, then one row per piece. Only the
 # <display> column is shown by fzf; <project> plus <piece> drive the mp
@@ -40,7 +40,10 @@ build_rows() {
 }
 
 rows() {
-	"$(mp_bin)" go --json | build_rows
+	local go_json
+	# Keep the previous rows if the fresh query fails.
+	go_json="$("$(mp_bin)" go --pieces-only)" || go_json="$("$(mp_bin)" go --pieces-only --cached)"
+	build_rows <<<"$go_json"
 }
 
 main() {
@@ -55,14 +58,22 @@ main() {
 	# binary override must travel through the environment.
 	MP_PLUGIN_BIN="$(mp_bin)"
 	export MP_PLUGIN_BIN
-	local go_json rows projects reload out rc=0 query key selection proj piece
-	go_json="$("$(mp_bin)" go --json)"
-	rows="$(build_rows <<<"$go_json")"
-	projects="$(build_project_rows <<<"$go_json")"
-	[[ -n "$rows" ]] || die "no pieces or projects found"
-
+	local go_json latest_json rows projects reload out rc=0 query key selection proj piece
+	local startup=()
 	reload="bash \"$DIR/open.sh\" rows"
-	out="$(printf '%s\n' "$rows" | fzf_pick_or_create \
+	if [[ -z "${MP_PLUGIN_FILTER+x}" ]] && go_json="$("$MP_PLUGIN_BIN" go --pieces-only --cached 2>/dev/null)"; then
+		# Wait for fzf to finish reading the initial rows before starting the
+		# reload. Keep them selectable until the new list is ready.
+		startup=(--bind "load:unbind(load)+reload-sync($reload)")
+	else
+		go_json="$("$MP_PLUGIN_BIN" go --pieces-only)"
+	fi
+	rows="$(build_rows <<<"$go_json")"
+	if [[ -z "$rows" && "${#startup[@]}" -eq 0 ]]; then
+		die "no pieces or projects found"
+	fi
+	out="$(printf '%s' "$rows" | fzf_pick_or_create \
+		${startup[@]+"${startup[@]}"} \
 		--with-nth=1 \
 		--prompt='piece> ' \
 		--header='enter open · ^O create what you typed · ^D done · ^X abandon' \
@@ -87,6 +98,10 @@ main() {
 
 	# A create key, or Enter with nothing matched: mint what was typed.
 	if [[ -n "$key" || -z "$selection" ]]; then
+		# Include projects discovered during the reload when resolving a
+		# qualified create query. The original snapshot also works on cold starts.
+		latest_json="$("$MP_PLUGIN_BIN" go --pieces-only --cached 2>/dev/null)" || latest_json="$go_json"
+		projects="$(build_project_rows <<<"$latest_json")"
 		create_from_query "$query" "$projects"
 	fi
 
