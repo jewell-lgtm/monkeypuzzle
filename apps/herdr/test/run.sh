@@ -517,5 +517,17 @@ else
 	skip "pane terminal test" "needs python3"
 fi
 
+if have python3 && have jq && have fzf && supports_background_reload; then
+	if python3 "$SCRIPTS/../test/open_cache_test.py" &&
+		python3 "$SCRIPTS/../test/open_cache_test.py" track &&
+		python3 "$SCRIPTS/../test/open_cache_test.py" retype; then
+		ok "open picker: displays saved rows and reloads them in place"
+	else
+		fail "open picker: displays saved rows and reloads them in place" "see Python assertion above"
+	fi
+else
+	skip "open picker cache test" "needs python3, jq and fzf 0.73 or newer"
+fi
+
 printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [[ "$FAIL" -eq 0 ]]

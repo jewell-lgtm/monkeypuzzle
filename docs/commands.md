@@ -1264,6 +1264,12 @@ keys are inert on project, branch, and create rows, which have no lifecycle.
 
 With `--json` (or no TTY) it prints the **full per-project detail** (`pieces`, `branches`) so automation can build its own pickers.
 
+`mp go` queries the registered projects and saves the result. Add `--cached`
+to read the last saved result. A cache miss returns an error. Add `--pieces-only`
+for the smaller JSON snapshot used by the Herdr open picker. It includes projects,
+piece names, worktree paths, and checked-out branches. A full query saves both
+snapshots.
+
 Bare `mp` opens a fuzzy picker **scoped to the current project** (repo-local) — it shows the pieces and branches of the project you're standing in. When run **outside** a monkeypuzzle project, bare `mp` prints context-aware guidance to stderr and then falls through to the cross-project picker (when you have registered projects to jump to):
 
 - Inside a git repo that hasn't been initialised → suggests `mp init`, then shows the picker.

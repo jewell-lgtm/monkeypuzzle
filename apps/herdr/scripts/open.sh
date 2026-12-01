@@ -7,14 +7,15 @@
 # that matches nothing (or ctrl-o) creates the piece instead, and ctrl-d /
 # ctrl-x end a piece's life through finish.sh.
 #
-# `open.sh rows` prints the fzf rows and exits; that is the reload command the
-# lifecycle keys use (a shell function can't be an fzf reload target).
+# The startup refresh runs in the background. Once the fresh snapshot is
+# saved, fzf reloads it and tracks the highlighted piece across that reload
+# only. Typing a filter afterwards moves the cursor as fzf normally does.
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./helpers.sh
 source "$DIR/helpers.sh"
 
-# build_rows reads `mp go --json` on stdin and writes TAB-separated fzf rows:
+# build_rows reads `mp go --pieces-only` on stdin and writes TAB-separated fzf rows:
 #   <display>\t<project>\t<piece>\t<worktree>\t<project-path>
 # One "(main)" row per existing project, then one row per piece. Only the
 # <display> column is shown by fzf; <project> plus <piece> drive the mp
@@ -40,34 +41,69 @@ build_rows() {
 }
 
 rows() {
-	"$(mp_bin)" go --json | build_rows
+	local go_json
+	# Keep the previous rows if the fresh query fails.
+	go_json="$("$(mp_bin)" go --pieces-only)" || go_json="$("$(mp_bin)" go --pieces-only --cached)"
+	build_rows <<<"$go_json"
+}
+
+# fzf 0.73 fixed background transforms that emit a reload action.
+supports_background_reload() {
+	local version
+	version="$(fzf --version)"
+	[[ "$version" =~ ^([0-9]+)\.([0-9]+) ]] && (( BASH_REMATCH[1] > 0 || BASH_REMATCH[2] >= 73 ))
 }
 
 main() {
 	set -euo pipefail
-	if [[ "${1:-}" == "rows" ]]; then
-		rows
-		return
-	fi
+	case "${1:-}" in
+		rows) rows; return ;;
+		cached-rows) "$(mp_bin)" go --pieces-only --cached | build_rows; return ;;
+		refresh)
+			if "$(mp_bin)" go --pieces-only >/dev/null; then
+				printf 'transform(bash "%s/open.sh" reload-saved)\n' "$DIR"
+			fi
+			return
+			;;
+		reload-saved)
+			# track-current with no match under the cursor would turn on
+			# global tracking, which untrack-current cannot turn off.
+			if (( ${FZF_MATCH_COUNT:-0} > 0 )); then
+				printf 'track-current+'
+			fi
+			printf 'reload-sync(bash "%s/open.sh" cached-rows)\n' "$DIR"
+			return
+			;;
+	esac
 	ensure_env
 
 	# The fzf key bindings re-invoke mp and finish.sh from a plain sh, so the
 	# binary override must travel through the environment.
 	MP_PLUGIN_BIN="$(mp_bin)"
 	export MP_PLUGIN_BIN
-	local go_json rows projects reload out rc=0 query key selection proj piece
-	go_json="$("$(mp_bin)" go --json)"
-	rows="$(build_rows <<<"$go_json")"
-	projects="$(build_project_rows <<<"$go_json")"
-	[[ -n "$rows" ]] || die "no pieces or projects found"
-
+	local go_json latest_json rows projects reload out rc=0 query key selection proj piece
+	local startup=()
 	reload="bash \"$DIR/open.sh\" rows"
-	out="$(printf '%s\n' "$rows" | fzf_pick_or_create \
+	if [[ -z "${MP_PLUGIN_FILTER+x}" ]] && supports_background_reload &&
+		go_json="$("$MP_PLUGIN_BIN" go --pieces-only --cached 2>/dev/null)"; then
+		# Read the saved rows before the start event. Query in the background
+		# so tracking blocks input only for the reload of the saved snapshot.
+		# shellcheck disable=SC2054 # --id-nth takes a comma-separated field list
+		startup=(--sync --id-nth=2,3 --bind "start:bg-transform(bash \"$DIR/open.sh\" refresh)" --bind "load:untrack-current")
+	else
+		go_json="$("$MP_PLUGIN_BIN" go --pieces-only)"
+	fi
+	rows="$(build_rows <<<"$go_json")"
+	if [[ -z "$rows" && "${#startup[@]}" -eq 0 ]]; then
+		die "no pieces or projects found"
+	fi
+	out="$(printf '%s' "$rows" | fzf_pick_or_create \
+		${startup[@]+"${startup[@]}"} \
 		--with-nth=1 \
 		--prompt='piece> ' \
 		--header='enter open · ^O create what you typed · ^D done · ^X abandon' \
-		--bind "ctrl-d:execute(bash \"$DIR/finish.sh\" done {2} {3} {5})+reload-sync($reload)" \
-		--bind "ctrl-x:execute(bash \"$DIR/finish.sh\" abandon {2} {3} {5})+reload-sync($reload)" \
+		--bind "ctrl-d:bg-cancel+execute(bash \"$DIR/finish.sh\" done {2} {3} {5})+reload-sync($reload)" \
+		--bind "ctrl-x:bg-cancel+execute(bash \"$DIR/finish.sh\" abandon {2} {3} {5})+reload-sync($reload)" \
 		--preview='git -C {4} -c color.ui=always status -sb 2>/dev/null; echo; git -C {4} log --oneline -5 2>/dev/null' \
 		--preview-window='right,50%')" || rc=$?
 	# 1 is "typed a name that matches nothing" — a create, not a failure.
@@ -87,6 +123,10 @@ main() {
 
 	# A create key, or Enter with nothing matched: mint what was typed.
 	if [[ -n "$key" || -z "$selection" ]]; then
+		# Include projects discovered during the reload when resolving a
+		# qualified create query. The original snapshot also works on cold starts.
+		latest_json="$("$MP_PLUGIN_BIN" go --pieces-only --cached 2>/dev/null)" || latest_json="$go_json"
+		projects="$(build_project_rows <<<"$latest_json")"
 		create_from_query "$query" "$projects"
 	fi
 

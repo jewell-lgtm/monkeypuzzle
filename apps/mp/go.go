@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
@@ -40,15 +41,19 @@ just press Enter on a collapsed repo to jump to its main worktree. Typing filter
 across everything (expanded or not); ↑/↓ and PgUp/PgDn scroll.
 
 With --json (or no TTY) it prints the full per-project detail so automation can
-build its own pickers.`,
+build its own pickers. --pieces-only outputs a smaller JSON snapshot for piece
+pickers. --cached reads the last saved snapshot instead of querying projects.
+A fresh query updates the matching snapshot.`,
 	Args: cobra.NoArgs,
 	RunE: runGo,
 }
 
-var flagDashJSON bool
+var flagDashJSON, flagGoCached, flagGoPiecesOnly bool
 
 func init() {
 	goCmd.Flags().BoolVar(&flagDashJSON, "json", false, "Output JSON instead of the interactive picker")
+	goCmd.Flags().BoolVar(&flagGoCached, "cached", false, "Read the last saved project and piece snapshot")
+	goCmd.Flags().BoolVar(&flagGoPiecesOnly, "pieces-only", false, "Output JSON for piece pickers without branch candidates or session and agent status")
 	rootCmd.AddCommand(goCmd)
 
 	// Bare `mp` opens a fuzzy picker scoped to the current project (repo-local).
@@ -132,7 +137,7 @@ func classifyCwd(ctx context.Context) (root string, state cwdState) {
 	return root, cwdRepoNotProject
 }
 
-func collectDashboard(ctx context.Context, infos []projectcmd.Info) ([]dashProject, error) {
+func collectDashboard(ctx context.Context, infos []projectcmd.Info, piecesOnly bool) []dashProject {
 	// No-op loading: the dashboard renders interactively (and prints JSON in
 	// non-TTY mode), so a stray "⏳ Fetching projects..." line printed to stderr
 	// during collection would just linger above the picker.
@@ -143,11 +148,15 @@ func collectDashboard(ctx context.Context, infos []projectcmd.Info) ([]dashProje
 		http.DefaultClient,
 		adapters.SetupNoopLoading(),
 	)
-	handler := newPieceHandler(deps)
+	var handler *piececmd.Handler
+	if piecesOnly {
+		handler = piececmd.NewHandler(deps)
+	} else {
+		handler = newPieceHandler(deps)
+	}
 	git := adapters.NewGit(adapters.NewOSExec())
 
-	out := make([]dashProject, 0, len(infos))
-	for _, info := range infos {
+	collectProject := func(info projectcmd.Info) dashProject {
 		dp := dashProject{Info: info, MainSession: session.MainName(info.Name)}
 		// Remote projects are listed but not enumerated: their pieces live on
 		// the host (`mp --project <name> list` proxies into them).
@@ -163,25 +172,50 @@ func collectDashboard(ctx context.Context, infos []projectcmd.Info) ([]dashProje
 						SessionName:  pc.SessionName,
 						HasSession:   pc.HasSession,
 						Branch:       pc.Branch,
-						AgentStatus:  pc.AgentStatus,
-						AgentCounts:  pc.AgentCounts,
 					}
-					if md, err := piececmd.ReadPRMetadata(pc.WorktreePath, deps.FS); err == nil && md.PRNumber > 0 {
-						d.PRNumber = md.PRNumber
-						d.PRDraft = md.Draft
+					if !piecesOnly {
+						d.AgentStatus = pc.AgentStatus
+						d.AgentCounts = pc.AgentCounts
+						if md, err := piececmd.ReadPRMetadata(pc.WorktreePath, deps.FS); err == nil && md.PRNumber > 0 {
+							d.PRNumber = md.PRNumber
+							d.PRDraft = md.Draft
+						}
 					}
 					dp.Pieces = append(dp.Pieces, d)
 				}
 			}
-			piecePaths := make([]string, 0, len(dp.Pieces))
-			for _, pc := range dp.Pieces {
-				piecePaths = append(piecePaths, pc.WorktreePath)
+			if !piecesOnly {
+				piecePaths := make([]string, 0, len(dp.Pieces))
+				for _, pc := range dp.Pieces {
+					piecePaths = append(piecePaths, pc.WorktreePath)
+				}
+				dp.Branches = collectProjectBranches(ctx, git, info.Path, piecePaths)
 			}
-			dp.Branches = collectProjectBranches(ctx, git, info.Path, piecePaths)
 		}
-		out = append(out, dp)
+		return dp
 	}
-	return out, nil
+
+	out := make([]dashProject, len(infos))
+	if !piecesOnly {
+		for i, info := range infos {
+			out[i] = collectProject(info)
+		}
+		return out
+	}
+
+	// Repo probes are independent. Bound concurrent Git processes and keep
+	// the registry's order in the result.
+	var workers sync.WaitGroup
+	slots := make(chan struct{}, 4)
+	for i, info := range infos {
+		slots <- struct{}{}
+		workers.Go(func() {
+			defer func() { <-slots }()
+			out[i] = collectProject(info)
+		})
+	}
+	workers.Wait()
+	return out
 }
 
 // overlayAgentBadges replaces the metadata-derived agent badges with the live
@@ -367,11 +401,32 @@ func runRoot(cmd *cobra.Command, args []string) error {
 // per-project detail.
 func runGo(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
-	infos, err := projectcmd.List()
-	if err != nil {
-		return err
+	if flagGoPiecesOnly || flagDashJSON || !cli.IsStdoutTerminal() || !cli.IsTerminal() {
+		projects, err := loadGoDashboard(ctx, flagGoCached, flagGoPiecesOnly, true)
+		if err != nil {
+			return err
+		}
+		if flagGoPiecesOnly {
+			return cli.PrintJSON(map[string]any{"projects": projects})
+		}
+		return printDashboardJSON(ctx, projects)
 	}
-	return renderDashboard(ctx, infos)
+	load := goDashboardLoader(ctx, flagGoCached)
+	return runDashboardTUI(ctx, func() tea.Msg {
+		projects, err := load()
+		return dashboard.RowsMsg{Rows: dashboardRows(projects), Err: err}
+	})
+}
+
+// goDashboardLoader loads the interactive picker's rows. Only the first load
+// may read the saved snapshot: the picker reloads after a lifecycle action and
+// must show what that action changed.
+func goDashboardLoader(ctx context.Context, cached bool) func() ([]dashProject, error) {
+	return func() ([]dashProject, error) {
+		projects, err := loadGoDashboard(ctx, cached, false, false)
+		cached = false
+		return projects, err
+	}
 }
 
 // guideOutsideProject handles bare `mp` outside a monkeypuzzle project: it
@@ -412,10 +467,7 @@ func guideOutsideProject(ctx context.Context, state cwdState, root string) error
 	// together instead of an empty list automation might mistake for "no
 	// projects exist".
 	if flagDashJSON || !cli.IsStdoutTerminal() || !cli.IsTerminal() {
-		projects, err := collectDashboard(ctx, infos)
-		if err != nil {
-			return err
-		}
+		projects := collectDashboard(ctx, infos, false)
 		return cli.PrintJSON(map[string]any{
 			"projects":     projects,
 			"in_project":   false,
@@ -433,26 +485,9 @@ func renderDashboard(ctx context.Context, infos []projectcmd.Info) error {
 	// render agent fields, so running detection there would be per-pane tmux
 	// execs for nothing.
 	if flagDashJSON || !cli.IsStdoutTerminal() || !cli.IsTerminal() {
-		projects, err := collectDashboard(ctx, infos)
-		if err != nil {
-			return err
-		}
-		deps := core.NewDeps(adapters.NewOSFS(""), adapters.NewTextOutput(os.Stderr), adapters.NewOSExec(), http.DefaultClient, adapters.SetupNoopLoading())
-		for i := range projects {
-			if projects[i].Host == "" && projects[i].Exists && projects[i].IsProject {
-				overlayAgentBadges(ctx, deps, projects[i].Path, projects[i].Pieces)
-			}
-		}
-		payload := map[string]any{"projects": projects}
-		// Tell consumers (the tmux plugin's pickers, agents) which project the
-		// caller is standing in, so they can hard-scope without path arithmetic.
-		if root, state := classifyCwd(ctx); state == cwdInProject {
-			payload["in_project"] = true
-			payload["current_project"] = projectcmd.Describe(root).Name
-		} else {
-			payload["in_project"] = false
-		}
-		return cli.PrintJSON(payload)
+		projects := collectDashboard(ctx, infos, false)
+		refreshAgentBadges(ctx, projects)
+		return printDashboardJSON(ctx, projects)
 	}
 
 	// Interactive: collect inside the Bubble Tea program so the spinner animates
@@ -460,14 +495,24 @@ func renderDashboard(ctx context.Context, infos []projectcmd.Info) error {
 	return runDashboardTUI(ctx, dashboardLoadCmd(ctx, infos))
 }
 
+func printDashboardJSON(ctx context.Context, projects []dashProject) error {
+	payload := map[string]any{"projects": projects}
+	// Tell consumers (the tmux plugin's pickers, agents) which project the
+	// caller is standing in, so they can hard-scope without path arithmetic.
+	if root, state := classifyCwd(ctx); state == cwdInProject {
+		payload["in_project"] = true
+		payload["current_project"], _ = registry.ProjectName(root)
+	} else {
+		payload["in_project"] = false
+	}
+	return cli.PrintJSON(payload)
+}
+
 // dashboardLoadCmd returns a Bubble Tea command that collects the dashboard for
 // the given projects and delivers the rows (or an error) as a RowsMsg.
 func dashboardLoadCmd(ctx context.Context, infos []projectcmd.Info) tea.Cmd {
 	return func() tea.Msg {
-		projects, err := collectDashboard(ctx, infos)
-		if err != nil {
-			return dashboard.RowsMsg{Err: err}
-		}
+		projects := collectDashboard(ctx, infos, false)
 		return dashboard.RowsMsg{Rows: dashboardRows(projects)}
 	}
 }
