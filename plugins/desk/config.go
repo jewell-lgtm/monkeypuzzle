@@ -33,6 +33,19 @@ type DeskConfig struct {
 	// Agent is the default launcher's agent command; the prompt is appended
 	// as its last argument. Defaults to ["claude"].
 	Agent []string `json:"agent,omitempty"`
+	// Log sends the work log somewhere other than the desk's database.
+	Log LogConfig `json:"log,omitempty"`
+}
+
+// LogConfig names the commands that keep a desk's work logs, written like
+// Launcher and run in the piece's worktree with the same placeholders and
+// MP_DESK_* variables.
+type LogConfig struct {
+	// Add gets each `mp desk log add` line on stdin, and its time (RFC 3339)
+	// in MP_DESK_LOG_AT. When set, the line is not stored in the database.
+	Add []string `json:"add,omitempty"`
+	// Show prints the piece's log for `mp desk log show`.
+	Show []string `json:"show,omitempty"`
 }
 
 var deskID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)

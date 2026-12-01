@@ -23,8 +23,9 @@ with its agent. The full reference is
 - **Start work.** When the human hands you work, run
   `mp desk start --prompt "<brief>"`, or `--handover <path>` when there is a
   written brief, plus `--project` when it isn't the current directory's
-  project. Report the piece name and stop. The piece's agent owns the work
-  from there.
+  project. Add `--piece <name>` when the piece already exists, so the desk
+  takes it instead of creating one. Report the piece name and stop. The
+  piece's agent owns the work from there.
 
 ## What you don't do
 
