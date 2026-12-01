@@ -4,8 +4,6 @@ package main_test
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,18 +14,7 @@ func TestCLI_GoCache(t *testing.T) {
 	if _, stderr, err := env.run("go", "--pieces-only", "--cached"); err == nil || !strings.Contains(stderr, "--cached") {
 		t.Fatalf("expected an explicit cache miss, got %v: %s", err, stderr)
 	}
-	env.initProject("cache-test")
-	pieces := filepath.Join(env.tmpDir, ".monkeypuzzle", "pieces")
-	setPiece := func(old, name string) {
-		t.Helper()
-		if old != "" {
-			if err := os.Rename(filepath.Join(pieces, old), filepath.Join(pieces, name)); err != nil {
-				t.Fatal(err)
-			}
-		} else if err := os.MkdirAll(filepath.Join(pieces, name), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	repo := projectTestRepo(t, env, env.dataDir, env.tmpDir, "cache-test")
 	assertPieces := func(want string, flags ...string) {
 		t.Helper()
 		stdout, stderr, err := env.run(append([]string{"go"}, flags...)...)
@@ -53,9 +40,10 @@ func TestCLI_GoCache(t *testing.T) {
 		}
 	}
 
-	setPiece("", "original")
+	mpRun(t, env, repo, env.dataDir, "create", "--name", "original", "--skip-switch")
 	assertPieces("original", "--json")
-	setPiece("original", "changed")
+	mpRun(t, env, repo, env.dataDir, "abandon", "--piece", "original", "--force")
+	mpRun(t, env, repo, env.dataDir, "create", "--name", "changed", "--skip-switch")
 	assertPieces("original", "--json", "--cached")
 	assertPieces("original", "--pieces-only", "--cached")
 	assertPieces("changed", "--pieces-only")
