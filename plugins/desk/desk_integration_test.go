@@ -304,7 +304,15 @@ exec sh -c "$7"
 	e.run(repo, "desk", "--desk", "t", "start", "--piece", "topic-member", "--prompt", "private piece brief")
 	e.run(local.WorktreePath, "desk", "--desk", "t", "log", "add", "member log line")
 	e.run(local.WorktreePath, "desk", "--desk", "t", "status", "set", "working", "coding")
-	run("create", "delivery", "--brief", "deliver a larger outcome")
+	e.run(repo, "topics", "--desk", "t", "create", "delivery", "--brief", "deliver a larger outcome")
+	if got, want := e.run(repo, "topics", "--desk", "t"), run("list"); got != want {
+		t.Fatalf("piped mp topics = %s, desk topic list = %s", got, want)
+	}
+	e.run(repo, "plugin", "disable", "desk")
+	if got, err := e.try(repo, "topics"); err == nil || !strings.Contains(got, "unknown command") {
+		t.Fatalf("mp topics with desk off = %s, %v", got, err)
+	}
+	e.run(repo, "plugin", "enable", "desk")
 	run("add", "delivery", local.ID)
 	run("add", "delivery", "alpha/remote-member")
 	var board boardJSON

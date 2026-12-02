@@ -306,6 +306,7 @@ func (h *HerdrMultiplexer) CurrentPane() string {
 
 type herdrAgentList struct {
 	Agents []struct {
+		Name  string `json:"name"`
 		Pane  string `json:"pane_id"`
 		Agent string `json:"agent"`
 		State string `json:"agent_status"`
@@ -339,6 +340,7 @@ func (h *HerdrMultiplexer) ObserveAgents(ctx context.Context, sessionName string
 			continue
 		}
 		observations = append(observations, core.AgentObservation{
+			Name:   a.Name,
 			Pane:   a.Pane,
 			Kind:   strings.ToLower(a.Agent),
 			Status: mapHerdrAgentState(a.State),

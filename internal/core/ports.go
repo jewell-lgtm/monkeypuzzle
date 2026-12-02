@@ -151,6 +151,7 @@ type PaneOps interface {
 
 // AgentObservation is one natively-tracked agent in a multiplexer session.
 type AgentObservation struct {
+	Name string
 	// Pane is the pane id the agent runs in.
 	Pane string
 	// Kind is the agent flavor as the multiplexer reports it ("claude",

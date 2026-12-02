@@ -96,9 +96,7 @@ create picker pre-selects the project of the current pane's directory; leaving
 the name blank lets you describe the piece as a free-form prompt instead
 (`mp create --prompt`).
 
-The agent picker (`m a`) reads `mp agent list --json` to build its rows, then
-hands the selected agent's id to `mp agent focus <id>` — one mp invocation
-does all the resolving and pane-switching. `m b` is the same `mp agent focus
+The agent picker (`m a`) runs `mp agent pick`. Each two-line row shows the local workspace, agent and state in priority order. Enter focuses that agent, and Ctrl-/ toggles its pane preview. `m b` is the same `mp agent focus
 --blocked` call with no picker; since a run-shell binding has no popup to
 show anything in, it relays any stderr the call produces to a `tmux
 display-message` — "no blocked agents" when there's nothing to do, or the

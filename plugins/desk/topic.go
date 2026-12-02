@@ -1,8 +1,11 @@
 package main
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/jewell-lgtm/monkeypuzzle/pkg/cli"
@@ -14,7 +17,10 @@ type topicView struct {
 	Members []topicEvidence `json:"members"`
 }
 
-func topicCmd() *cobra.Command {
+//go:embed topics.sh
+var topicPicker string
+
+func topicCmd(topLevel bool) *cobra.Command {
 	var asJSON bool
 	root := &cobra.Command{Use: "topic", Short: "Group pieces and keep a plan for a larger outcome"}
 	root.PersistentFlags().BoolVar(&asJSON, "json", false, "Output JSON even on a terminal")
@@ -90,6 +96,23 @@ func topicCmd() *cobra.Command {
 	}
 	list.Flags().BoolVar(&closed, "closed", false, "List closed topics instead")
 	root.AddCommand(list)
+	if topLevel {
+		root.Args = cobra.NoArgs
+		root.RunE = func(cmd *cobra.Command, args []string) error {
+			if asJSON || !cli.IsInteractive() {
+				asJSON = true
+				return list.RunE(cmd, args)
+			}
+			desk, _, err := resolve()
+			if err != nil {
+				return err
+			}
+			picker := exec.CommandContext(cmd.Context(), "bash", "-c", topicPicker)
+			picker.Stdin, picker.Stdout, picker.Stderr = os.Stdin, os.Stdout, os.Stderr
+			picker.Env = append(os.Environ(), "MP_BIN="+mpBinary(), "MP_DESK="+desk)
+			return picker.Run()
+		}
+	}
 	for _, action := range []string{"close", "reopen"} {
 		root.AddCommand(&cobra.Command{
 			Use: action + " <topic>", Short: action + " a topic", Args: cobra.ExactArgs(1),

@@ -103,6 +103,7 @@ func Execute() error {
 			return err
 		}
 	}
+	registerDeskTopics()
 	if plugin := pluginFor(args); plugin != "" {
 		if err := pluginGate(args[0]); err != nil {
 			fmt.Fprintln(os.Stderr, "Error:", err)

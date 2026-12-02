@@ -137,32 +137,6 @@ else
 	fail "source helpers.sh" "could not source $SCRIPTS/helpers.sh"
 fi
 
-# Canned `mp agent list --all --json` output: blocked first, cross-project,
-# one agent without a pane. icon comes straight from mp's JSON (the fixture
-# mirrors what internal/core/agent's statusIcons table produces).
-canned_agents_json() {
-	cat <<'JSON'
-{
-  "agents": [
-    { "project": "alpha", "piece": "fix-login", "session_name": "mp/alpha/fix-login", "id": "sess-1", "kind": "claude", "status": "blocked", "icon": "🔴", "pane": "%7", "updated_at": "2026-07-30T10:00:00Z" },
-    { "project": "beta", "piece": "dark-mode", "session_name": "mp/beta/dark-mode", "id": "codex-1", "kind": "codex", "status": "working", "icon": "⚡", "updated_at": "2026-07-30T10:00:00Z" }
-  ]
-}
-JSON
-}
-
-# ---- Unit: agents.sh build_agent_rows --------------------------------------
-# shellcheck source=../scripts/agents.sh
-if source "$SCRIPTS/agents.sh" 2>/dev/null; then
-	got="$(canned_agents_json | build_agent_rows)"
-	want="$(printf '%s\n' \
-		$'🔴 alpha/fix-login · claude sess-1\tsess-1\t%7' \
-		$'⚡ beta/dark-mode · codex codex-1\tcodex-1\t')"
-	assert_eq "agents build_agent_rows: icon from JSON, id+pane only" "$got" "$want"
-else
-	fail "source agents.sh" "could not source $SCRIPTS/agents.sh"
-fi
-
 # ---- Integration: switch happy path ----------------------------------------
 integration_switch() {
 	if ! have jq || ! have fzf; then
@@ -473,32 +447,12 @@ integration_branch
 
 # ---- Integration: agents picker hands off to `mp agent focus` -------------
 integration_agents() {
-	if ! have jq || ! have fzf; then
-		skip "agents integration" "needs jq + fzf"
-		return
-	fi
-	local tmp bin log
+	local tmp
 	tmp="$(mktemp -d)"
-	bin="$tmp/bin"
-	log="$tmp/mp.log"
-	mkdir -p "$bin"
-
-	# Stub mp: canned agent list; record the `focus` call's args.
-	cat >"$bin/mp" <<EOF
-#!/usr/bin/env bash
-case "\$1 \$2" in
-  "agent list") cat "$tmp/agents.json" ;;
-  "agent focus") printf '%s\n' "\$*" > "$log" ;;
-esac
-EOF
-	chmod +x "$bin/mp"
-	canned_agents_json >"$tmp/agents.json"
-
-	PATH="$bin:$PATH" TMUX="fake,1,0" MP_PLUGIN_FILTER="fix-login" \
-		bash "$SCRIPTS/agents.sh" >/dev/null 2>&1
-	assert_eq "agents flow: selection hands off to mp agent focus <id> --all" \
-		"$(cat "$log" 2>/dev/null)" "agent focus sess-1 --all"
-
+	printf '#!/bin/sh\nprintf "%%s\\n" "$*"\n' >"$tmp/mp"
+	chmod +x "$tmp/mp"
+	assert_eq "agents popup uses the Monkeypuzzle agent picker" \
+		"$(MP_PLUGIN_BIN="$tmp/mp" TMUX="fake,1,0" bash "$SCRIPTS/agents.sh")" "agent pick"
 	rm -rf "$tmp"
 }
 integration_agents

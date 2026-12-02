@@ -67,13 +67,13 @@ command = ["bash", "scripts/pane.sh", "adopt"]
 
 [[actions]]
 id = "menu"
-title = "Monkeypuzzle: pieces and topics"
+title = "Monkeypuzzle: piece actions"
 contexts = ["workspace"]
 command = ["bash", "scripts/show.sh", "menu"]
 
 [[panes]]
 id = "menu"
-title = "Pieces and topics"
+title = "Piece actions"
 placement = "popup"
 width = "80%"
 height = 20
@@ -92,3 +92,17 @@ placement = "popup"
 width = "80%"
 height = 20
 command = ["bash", "scripts/pane.sh", "topics"]
+
+[[actions]]
+id = "agents"
+title = "Monkeypuzzle: find agent"
+contexts = ["workspace"]
+command = ["bash", "scripts/show.sh", "agents"]
+
+[[panes]]
+id = "agents"
+title = "Find agent"
+placement = "popup"
+width = "80%"
+height = 20
+command = ["bash", "scripts/pane.sh", "agents"]
