@@ -65,15 +65,16 @@ func topicCmd() *cobra.Command {
 		cmd.Flags().StringVar(&brief, "brief", "", "Outcome and what counts as done")
 		root.AddCommand(cmd)
 	}
-	root.AddCommand(&cobra.Command{
-		Use: "list", Short: "List this desk's topics", Args: cobra.NoArgs,
+	var closed bool
+	list := &cobra.Command{
+		Use: "list", Short: "List this desk's open topics", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			desk, _, err := resolve()
 			if err != nil {
 				return err
 			}
 			return withStore(func(s *Store) error {
-				topics, err := s.listTopics(desk)
+				topics, err := s.listTopics(desk, closed)
 				if err != nil {
 					return err
 				}
@@ -86,7 +87,31 @@ func topicCmd() *cobra.Command {
 				return nil
 			})
 		},
-	})
+	}
+	list.Flags().BoolVar(&closed, "closed", false, "List closed topics instead")
+	root.AddCommand(list)
+	for _, action := range []string{"close", "reopen"} {
+		root.AddCommand(&cobra.Command{
+			Use: action + " <topic>", Short: action + " a topic", Args: cobra.ExactArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				desk, _, err := resolve()
+				if err != nil {
+					return err
+				}
+				return withStore(func(s *Store) error {
+					closed := action == "close"
+					if err := s.setTopicClosed(desk, args[0], closed); err != nil {
+						return err
+					}
+					if wantJSON(asJSON) {
+						return cli.PrintJSON(map[string]any{"desk": desk, "id": args[0], "closed": closed})
+					}
+					_, _ = fmt.Fprintln(cmd.OutOrStdout(), args[0])
+					return nil
+				})
+			},
+		})
+	}
 	var box string
 	var move bool
 	add := &cobra.Command{

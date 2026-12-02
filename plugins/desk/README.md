@@ -200,6 +200,8 @@ mp desk topic refresh account-settings
 mp desk topic ask account-settings 'What can start while the API change is in review?'
 ```
 
+Use `topic close <topic>` to take a topic off the open list. Its brief, saved plan and member links stay available through `show`. Use `topic list --closed` to find it and `topic reopen <topic>` to return it to the open list.
+
 Use `edit <topic> --brief <text>` to change the outcome, `remove <topic>
 <piece-id>` to detach a piece, or `add --move` to change its topic. A piece can
 belong to one topic on the home desk. Its stable ID lets the topic retain

@@ -64,3 +64,31 @@ placement = "popup"
 width = "80%"
 height = 20
 command = ["bash", "scripts/pane.sh", "adopt"]
+
+[[actions]]
+id = "menu"
+title = "Monkeypuzzle: pieces and topics"
+contexts = ["workspace"]
+command = ["bash", "scripts/show.sh", "menu"]
+
+[[panes]]
+id = "menu"
+title = "Pieces and topics"
+placement = "popup"
+width = "80%"
+height = 20
+command = ["bash", "scripts/pane.sh", "menu"]
+
+[[actions]]
+id = "topics"
+title = "Monkeypuzzle: desk topics"
+contexts = ["workspace"]
+command = ["bash", "scripts/show.sh", "topics"]
+
+[[panes]]
+id = "topics"
+title = "Desk topics"
+placement = "popup"
+width = "80%"
+height = 20
+command = ["bash", "scripts/pane.sh", "topics"]

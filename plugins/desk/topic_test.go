@@ -57,3 +57,49 @@ func TestTopicPlanRejectsStaleRefreshAndExcludesRemovedMemberPlan(t *testing.T) 
 		t.Fatalf("new topic: %+v, %v", members, err)
 	}
 }
+
+func TestClosedTopicCanReopenWithItsPlanAndMembers(t *testing.T) {
+	store, err := openStore(filepath.Join(t.TempDir(), "desk.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	for _, desk := range []string{"team", "other"} {
+		if err := store.writeTopic(desk, "release", "Ship it", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	member := topicMember{ID: "one", Name: "api", Desk: "team", Topic: "release"}
+	if err := store.addTopicMember(member, false); err != nil {
+		t.Fatal(err)
+	}
+	topic, _, err := store.readTopic("team", "release")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.saveTopicPlan(topic, "Ship the API", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, closed := range []bool{true, true, false} {
+		if err := store.setTopicClosed("team", "release", closed); err != nil {
+			t.Fatal(err)
+		}
+		for _, filter := range []bool{true, false} {
+			list, err := store.listTopics("team", filter)
+			if err != nil || (len(list) == 1) != (filter == closed) {
+				t.Fatalf("closed %v, filter %v: %v, %v", closed, filter, list, err)
+			}
+		}
+		list, err := store.listTopics("other", false)
+		if err != nil || len(list) != 1 {
+			t.Fatalf("other desk: %v, %v", list, err)
+		}
+		got, members, err := store.readTopic("team", "release")
+		if err != nil || got.Closed != closed || got.Plan != "Ship the API" || len(members) != 1 || members[0] != member {
+			t.Fatalf("topic: %+v, members: %+v, %v", got, members, err)
+		}
+	}
+	if err := store.setTopicClosed("team", "missing", true); err == nil {
+		t.Fatal("closed a missing topic")
+	}
+}

@@ -24,6 +24,8 @@ And with `mp config set multiplexer herdr`, `mp agent list` / `mp wait` /
 | Action (`monkeypuzzle.<id>`) | What it does                                                   |
 | ---------------------------- | -------------------------------------------------------------- |
 | `open`                       | Popup picker over every piece and project main mp knows about — including pieces with a worktree but **no live workspace yet**, which herdr's switcher can't show — with a git status/log preview. Hands off to `mp switch`. Typing a name no row matches (or `ctrl-o` over one that does) creates that piece instead; `ctrl-d` finishes the highlighted piece and `ctrl-x` abandons it. |
+| `menu` | Press `t` for desk topics, `p` or Enter for pieces, or Esc to dismiss. |
+| `topics` | Search open topics on the current desk. Enter shows the brief, saved plan and member pieces. Select a local member to jump to it. Ctrl-D closes a topic, Ctrl-O shows closed topics, and Ctrl-D there reopens one. |
 | `create`                     | Popup: pick a project, name the piece (or leave blank and describe it as a prompt) → `mp create`. `ctrl-o` in the `open` picker with nothing typed lands here. |
 | `adopt`                      | Popup picker over adoptable local/remote branches → `mp switch --branch` adopts one as a piece. |
 | `blocked`                    | No popup: `mp agent focus --blocked --all` jumps straight to the most urgent blocked agent across every registered project. |
@@ -91,14 +93,14 @@ herdr plugin link ~/path/to/monkeypuzzle/apps/herdr
 
 ## Key bindings
 
-Bind the actions in your herdr config, e.g.:
+Bind the menu to `prefix+m` for `prefix m t` (topics) and `prefix m p` (pieces). For a direct topic shortcut, bind `monkeypuzzle.topics`. The topic picker requires the desk plugin.
 
 ```toml
 [[keys.command]]
 key = "prefix+m"
 type = "plugin_action"
-command = "monkeypuzzle.open"
-description = "monkeypuzzle: open piece"
+command = "monkeypuzzle.menu"
+description = "monkeypuzzle: pieces and topics"
 
 [[keys.command]]
 key = "prefix+u"

@@ -69,7 +69,9 @@ CREATE TABLE IF NOT EXISTS log (
 	at       INTEGER NOT NULL,
 	text     TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS log_piece ON log(piece_id, at);`, topicMigration}
+CREATE INDEX IF NOT EXISTS log_piece ON log(piece_id, at);`, topicMigration,
+	"ALTER TABLE topics ADD COLUMN closed INTEGER NOT NULL DEFAULT 0;",
+}
 
 var schemaVersion = len(migrations)
 
@@ -118,20 +120,28 @@ func (s *Store) migrate() error {
 	if version > schemaVersion {
 		return fmt.Errorf("desk database is schema %d; this mp-desk knows %d — upgrade mp-desk", version, schemaVersion)
 	}
+	if version == schemaVersion {
+		return nil
+	}
+	// openStore has one connection and has not published the store yet. Recheck
+	// the version under the writer lock in case another process just upgraded it.
+	if _, err := s.db.Exec("BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	defer func() { _, _ = s.db.Exec("ROLLBACK") }()
+	if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version > schemaVersion {
+		return fmt.Errorf("desk database changed to a newer schema %d", version)
+	}
 	for v := version; v < schemaVersion; v++ {
-		tx, err := s.db.Begin()
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(migrations[v] + fmt.Sprintf("\nPRAGMA user_version = %d;", v+1)); err != nil {
-			_ = tx.Rollback()
+		if _, err := s.db.Exec(migrations[v] + fmt.Sprintf("\nPRAGMA user_version = %d;", v+1)); err != nil {
 			return fmt.Errorf("migrate desk database to schema %d: %w", v+1, err)
 		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
 	}
-	return nil
+	_, err := s.db.Exec("COMMIT")
+	return err
 }
 
 var errNotFound = errors.New("not on the desk")

@@ -221,6 +221,8 @@ where mp holds data herdr doesn't:
 | --- | --- |
 | `monkeypuzzle.open` | picker over every piece and project main mp knows about, **including pieces that have a worktree but no live workspace** — which herdr's own switcher cannot show; a typed name that matches no row creates that piece |
 | `monkeypuzzle.create` | pick a project, then name the piece or describe it as a prompt |
+| `monkeypuzzle.menu` | open topics with `t` or pieces with `p` or Enter |
+| `monkeypuzzle.topics` | find a desk topic, jump to a member piece, close or reopen the topic |
 | `monkeypuzzle.adopt` | adopt an existing local or remote branch as a piece |
 | `monkeypuzzle.blocked` | jump straight to the most urgent blocked agent, across every project |
 
