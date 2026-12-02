@@ -27,8 +27,8 @@ func pickAgent(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	if len(items) == 0 {
-		fmt.Fprintln(cmd.ErrOrStderr(), "No live Monkeypuzzle agents on this host.")
-		return nil
+		_, err := fmt.Fprintln(cmd.ErrOrStderr(), "No live Monkeypuzzle agents on this host.")
+		return err
 	}
 
 	// Keep the selection key separate from the display. Agent names and
