@@ -143,18 +143,22 @@ func (t *TmuxMultiplexer) CapturePane(ctx context.Context, target string) ([]byt
 // ListPanes enumerates every pane in a session (-s = all windows).
 func (t *TmuxMultiplexer) ListPanes(ctx context.Context, sessionName string) ([]core.PaneInfo, error) {
 	out, err := t.exec.Run(ctx, "tmux", "list-panes", "-s", "-t", exactTarget(sessionName),
-		"-F", "#{pane_id}\t#{pane_current_command}\t#{pane_pid}")
+		"-F", "#{pane_id}\t#{pane_current_command}\t#{pane_pid}\t#{@agent_name}")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list panes: %w", err)
 	}
 	var panes []core.PaneInfo
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		fields := strings.Split(line, "\t")
+		fields := strings.SplitN(line, "\t", 4)
 		if len(fields) < 3 {
 			continue
 		}
 		pid, _ := strconv.Atoi(fields[2])
-		panes = append(panes, core.PaneInfo{ID: fields[0], Command: fields[1], PID: pid})
+		pane := core.PaneInfo{ID: fields[0], Command: fields[1], PID: pid}
+		if len(fields) == 4 {
+			pane.AgentName = fields[3]
+		}
+		panes = append(panes, pane)
 	}
 	return panes, nil
 }

@@ -85,6 +85,25 @@ func pluginGate(name string) error {
 	return nil
 }
 
+// The bundled desk plugin also provides the top-level topics command.
+func registerDeskTopics() {
+	path := findPlugin("desk")
+	if path == "" || pluginGate("desk") != nil {
+		return
+	}
+	topics := &cobra.Command{
+		Use: "topics", Short: "Browse and manage topics on your desk",
+		GroupID: "navigate", DisableFlagParsing: true,
+		Run: func(_ *cobra.Command, args []string) {
+			os.Exit(runPlugin(path, append([]string{"topics"}, args...)))
+		},
+	}
+	topics.SetHelpFunc(func(_ *cobra.Command, _ []string) {
+		os.Exit(runPlugin(path, []string{"topics", "--help"}))
+	})
+	rootCmd.AddCommand(topics)
+}
+
 // runPlugin runs the plugin with the terminal attached and returns its exit
 // code.
 func runPlugin(path string, args []string) int {

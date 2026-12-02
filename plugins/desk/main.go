@@ -31,8 +31,16 @@ Pieces belong to a desk (--desk, $MP_DESK, default_desk in config, else
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "topics" {
+		rootCmd = topicCmd(true)
+		rootCmd.Use = "topics"
+		rootCmd.Annotations = map[string]string{cobra.CommandDisplayNameAnnotation: "mp topics"}
+		rootCmd.SilenceUsage = true
+		rootCmd.SetArgs(os.Args[2:])
+	} else {
+		rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), briefCmd(), boardCmd(), goCmd(), topicCmd(false))
+	}
 	rootCmd.PersistentFlags().StringVar(&flagDesk, "desk", "", "Desk id (default: $MP_DESK, then default_desk in config, then \"default\")")
-	rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), briefCmd(), boardCmd(), goCmd(), topicCmd())
 	if err := rootCmd.ExecuteContext(context.Background()); err != nil {
 		os.Exit(1)
 	}

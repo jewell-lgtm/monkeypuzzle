@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"os"
@@ -293,11 +294,12 @@ func TestStatusSet_RejectsMissingLine(t *testing.T) {
 // that the log keeps order, honours a limit and goes with the piece.
 func TestStore_WorkLogAndUpgrade(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "desk.sqlite3")
-	s, err := openStore(path)
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`DROP TABLE log; PRAGMA user_version = 1;`); err != nil {
+	s := &Store{db: db}
+	if _, err := db.Exec(migrations[0] + " PRAGMA user_version = 1;"); err != nil {
 		t.Fatal(err)
 	}
 	t0 := time.UnixMilli(1_700_000_000_000)

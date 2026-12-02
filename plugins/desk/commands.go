@@ -518,7 +518,18 @@ func runGo(ctx context.Context, sel string) error {
 	if h.host != "" {
 		return fmt.Errorf("%s/%s is on %s: ssh there to reach it", h.project, h.piece, h.host)
 	}
-	cmd := exec.CommandContext(ctx, mpBinary(), "agent", "focus", h.piece)
+	agents, err := decode[mpAgentList](mp(ctx, h.path, nil, "agent", "list", "--json"))
+	if err != nil {
+		return err
+	}
+	args := []string{"switch", "--piece", h.piece}
+	for _, a := range agents.Agents {
+		if a.Piece == h.piece {
+			args = []string{"agent", "focus", h.piece}
+			break
+		}
+	}
+	cmd := exec.CommandContext(ctx, mpBinary(), args...)
 	cmd.Dir = h.path
 	cmd.Env = append(os.Environ(), "MP_MUX_PLUGIN=1")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

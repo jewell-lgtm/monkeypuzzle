@@ -71,6 +71,7 @@ type ReportResult struct {
 
 // ListItem is one agent in `mp agent list` output.
 type ListItem struct {
+	Name string `json:"name,omitempty"`
 	// Project is set in cross-project listings (`mp agent list --all`).
 	Project     string `json:"project,omitempty"`
 	Piece       string `json:"piece"`

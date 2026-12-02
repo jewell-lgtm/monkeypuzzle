@@ -29,6 +29,7 @@ type topicRecord struct {
 	Plan        string     `json:"plan,omitempty"`
 	RefreshedAt *time.Time `json:"refreshed_at,omitempty"`
 	Stale       bool       `json:"stale"`
+	Closed      bool       `json:"closed,omitempty"`
 	revision    int64
 	reusePlan   bool
 }
@@ -42,12 +43,12 @@ type topicMember struct {
 	ID, Name, Desk, Topic string
 }
 
-const topicColumns = "desk, id, brief, plan, refreshed, revision, stale, reuse_plan"
+const topicColumns = "desk, id, brief, plan, refreshed, revision, stale, reuse_plan, closed"
 
 func scanTopic(row scanner) (topicRecord, error) {
 	var t topicRecord
 	var refreshed int64
-	err := row.Scan(&t.Desk, &t.ID, &t.Brief, &t.Plan, &refreshed, &t.revision, &t.Stale, &t.reusePlan)
+	err := row.Scan(&t.Desk, &t.ID, &t.Brief, &t.Plan, &refreshed, &t.revision, &t.Stale, &t.reusePlan, &t.Closed)
 	if refreshed != 0 {
 		at := time.UnixMilli(refreshed).UTC()
 		t.RefreshedAt = &at
@@ -55,8 +56,8 @@ func scanTopic(row scanner) (topicRecord, error) {
 	return t, err
 }
 
-func (s *Store) listTopics(desk string) ([]topicRecord, error) {
-	rows, err := s.db.Query("SELECT "+topicColumns+" FROM topics WHERE desk = ? ORDER BY id", desk)
+func (s *Store) listTopics(desk string, closed bool) ([]topicRecord, error) {
+	rows, err := s.db.Query("SELECT "+topicColumns+" FROM topics WHERE desk = ? AND closed = ? ORDER BY id", desk, closed)
 	if err != nil {
 		return nil, err
 	}
@@ -87,6 +88,12 @@ func changed(result sql.Result, err error, missing error) error {
 }
 
 func missingTopic(id string) error { return fmt.Errorf("no topic %q on this desk", id) }
+
+// Closing a topic changes its visibility. Its members and saved plan stay available.
+func (s *Store) setTopicClosed(desk, id string, closed bool) error {
+	result, err := s.db.Exec("UPDATE topics SET closed=? WHERE desk=? AND id=?", closed, desk, id)
+	return changed(result, err, missingTopic(id))
+}
 
 func (s *Store) writeTopic(desk, id, brief string, edit bool) error {
 	if edit {

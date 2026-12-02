@@ -30,6 +30,7 @@ func observeSessionAgents(ctx context.Context, observer core.AgentObserver, piec
 			Piece:       pieceName,
 			SessionName: sessionName,
 			ID:          "pane-" + o.Pane,
+			Name:        o.Name,
 			Kind:        o.Kind,
 			Status:      o.Status,
 			PID:         o.PID,

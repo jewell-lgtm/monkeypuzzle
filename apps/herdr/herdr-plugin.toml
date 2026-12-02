@@ -64,3 +64,45 @@ placement = "popup"
 width = "80%"
 height = 20
 command = ["bash", "scripts/pane.sh", "adopt"]
+
+[[actions]]
+id = "menu"
+title = "Monkeypuzzle: piece actions"
+contexts = ["workspace"]
+command = ["bash", "scripts/show.sh", "menu"]
+
+[[panes]]
+id = "menu"
+title = "Piece actions"
+placement = "popup"
+width = "80%"
+height = 20
+command = ["bash", "scripts/pane.sh", "menu"]
+
+[[actions]]
+id = "topics"
+title = "Monkeypuzzle: desk topics"
+contexts = ["workspace"]
+command = ["bash", "scripts/show.sh", "topics"]
+
+[[panes]]
+id = "topics"
+title = "Desk topics"
+placement = "popup"
+width = "80%"
+height = 20
+command = ["bash", "scripts/pane.sh", "topics"]
+
+[[actions]]
+id = "agents"
+title = "Monkeypuzzle: find agent"
+contexts = ["workspace"]
+command = ["bash", "scripts/show.sh", "agents"]
+
+[[panes]]
+id = "agents"
+title = "Find agent"
+placement = "popup"
+width = "80%"
+height = 20
+command = ["bash", "scripts/pane.sh", "agents"]

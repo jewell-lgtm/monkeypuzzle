@@ -100,6 +100,8 @@ type Multiplexer interface {
 
 // PaneInfo describes one pane in a multiplexer session.
 type PaneInfo struct {
+	// AgentName is the optional user-assigned name of an agent in this pane.
+	AgentName string
 	// ID is the pane target (tmux: "%12").
 	ID string
 	// Command is the pane's foreground process name (tmux:
@@ -151,6 +153,7 @@ type PaneOps interface {
 
 // AgentObservation is one natively-tracked agent in a multiplexer session.
 type AgentObservation struct {
+	Name string
 	// Pane is the pane id the agent runs in.
 	Pane string
 	// Kind is the agent flavor as the multiplexer reports it ("claude",

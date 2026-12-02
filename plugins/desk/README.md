@@ -190,15 +190,22 @@ A topic groups pieces that contribute to one outcome. A desk can hold topics
 spanning several repositories and machines. The desk board labels each member
 and keeps its urgency order.
 
+With desk enabled, `mp topics` opens the topic picker in a terminal (requires
+fzf and jq). Enter opens a topic, Ctrl-D closes or reopens it, and Ctrl-O
+switches between open and closed topics. With `--json` or a pipe it lists
+open topics. The same subcommands are available under `mp desk topic`.
+
 ```bash
-mp desk topic create account-settings --brief 'Users can manage their account settings. Done when the changes are released.'
-mp desk topic add account-settings web/profile-form
-mp desk topic add account-settings api/update-profile --box build-box
-mp desk topic list
-mp desk topic show account-settings
-mp desk topic refresh account-settings
-mp desk topic ask account-settings 'What can start while the API change is in review?'
+mp topics create account-settings --brief 'Users can manage their account settings. Done when the changes are released.'
+mp topics add account-settings web/profile-form
+mp topics add account-settings api/update-profile --box build-box
+mp topics list
+mp topics show account-settings
+mp topics refresh account-settings
+mp topics ask account-settings 'What can start while the API change is in review?'
 ```
+
+Use `topic close <topic>` to take a topic off the open list. Its brief, saved plan and member links stay available through `show`. Use `topic list --closed` to find it and `topic reopen <topic>` to return it to the open list.
 
 Use `edit <topic> --brief <text>` to change the outcome, `remove <topic>
 <piece-id>` to detach a piece, or `add --move` to change its topic. A piece can
