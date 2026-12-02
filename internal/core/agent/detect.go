@@ -93,6 +93,7 @@ func detectSessionAgents(ctx context.Context, pane core.PaneOps, pieceName, sess
 			status = classifyPane(string(content))
 		}
 		items = append(items, ListItem{
+			Name:        p.AgentName,
 			Piece:       pieceName,
 			SessionName: sessionName,
 			ID:          "pane-" + p.ID,
@@ -124,6 +125,7 @@ func mergeAgents(reported, detected []ListItem) []ListItem {
 	}
 	for _, d := range detected {
 		if i, ok := byPane[d.Pane]; ok {
+			merged[i].Name = d.Name
 			if d.Status != piece.AgentIdle || merged[i].Status != piece.AgentDone {
 				merged[i].Status = d.Status
 			}
