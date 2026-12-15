@@ -1,0 +1,29 @@
+---
+import Layout from './Layout.astro';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+interface Props {
+  title: string;
+  description: string;
+  plugin?: string;
+}
+const { plugin, ...meta } = Astro.props;
+---
+
+<Layout {...meta}>
+  <a class="skip-link" href="#main">
+    Skip to content
+  </a>
+  <header>
+    <Nav />
+  </header>
+  <main id="main" class="story">
+    {plugin && (
+      <div class="site breadcrumb">
+        <a href="/plugins">Plugins</a> / {plugin}
+      </div>
+    )}
+    <slot />
+  </main>
+  <Footer />
+</Layout>

@@ -1,16 +1,22 @@
 ---
 title: "Contributing"
-order: 10
+order: 12
+section: "Contributing"
+label: "Contributor guide"
 ---
 <!-- Generated from docs/contributing.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
+I encourage you to [fork Monkeypuzzle](https://github.com/jewell-lgtm/monkeypuzzle/fork) and try your fix in your own workflow. If you’d like to see the change in Monkeypuzzle, please [open a feature request](https://github.com/jewell-lgtm/monkeypuzzle/issues/new) rather than submitting a pull request.
+
+Describe the problem, what you expected to happen and how your fix works. A link to the relevant commit in your fork is welcome.
+
 ## Development Setup
 
 ### Prerequisites
 
-- Go 1.24+ (use [mise](https://mise.jdx.dev/) for version management)
+- Go 1.26+ (use [mise](https://mise.jdx.dev/) for version management)
 - Git
 - tmux (optional; some integration tests skip without it)
-- gh CLI (for the GitHub PR provider) or glab CLI (for the GitLab MR provider)
+- `gh` for GitHub or `glab` for GitLab when working with a Git forge
 
 ### Clone and build
 
@@ -20,9 +26,9 @@ mise install
 ```
 
 ```bash
-git clone https://github.com/jewell-lgtm/monkeypuzzle.git
+git clone https://github.com/YOUR-USERNAME/monkeypuzzle.git
 cd monkeypuzzle
-go build -o mp .
+go build -o mp ./apps/mp
 ```
 
 ### Run tests
@@ -171,7 +177,7 @@ internal/core/piece/
 # Fast feedback during development (unit tests only)
 go test ./...
 
-# Full test suite (CI, before PR)
+# Full test suite (CI)
 go test -tags=integration ./...
 
 # Specific integration tests
@@ -346,7 +352,7 @@ func runNewCmd(cmd *cobra.Command, args []string) error {
 
 ---
 
-## Pull Request Process
+## Testing your fix
 
 1. Fork the repository
 2. Create feature branch
@@ -355,7 +361,7 @@ func runNewCmd(cmd *cobra.Command, args []string) error {
 5. Add unit tests for edge cases
 6. Ensure all tests pass: `go test -tags=integration ./...`
 7. Ensure linting passes: `go vet ./...`
-8. Submit pull request
+8. Describe the result in your feature request.
 
 ---
 

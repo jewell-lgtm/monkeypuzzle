@@ -41,6 +41,20 @@ title = "Monkeypuzzle: jump to blocked agent"
 contexts = ["workspace"]
 command = ["bash", "scripts/blocked.sh"]
 
+[[actions]]
+id = "bindings"
+title = "Monkeypuzzle: show recommended shortcuts"
+contexts = ["workspace"]
+command = ["bash", "scripts/show.sh", "bindings"]
+
+[[panes]]
+id = "bindings"
+title = "Recommended shortcuts"
+placement = "popup"
+width = "85%"
+height = 23
+command = ["bash", "scripts/bindings.sh"]
+
 [[panes]]
 id = "open"
 title = "Open piece"

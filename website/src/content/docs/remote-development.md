@@ -1,8 +1,26 @@
 ---
-title: "Remote development over ssh"
-order: 5
+title: "Machines Plugin"
+order: 9
+section: "Machines Plugin"
+label: "Remote worktrees"
 ---
 <!-- Generated from docs/remote-development.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
+Keep a project on your laptop and create one piece on a build machine, or manage a whole project on another machine. The worktree stays on the machine where you created it. The Machines Plugin (`machines`) sends commands over SSH.
+
+## Track pieces across machines
+
+The Machines Plugin includes an optional server, `mp-server`. Run `mp tracking report --state working`
+to publish snapshots to your private [piece registry](/docs/server-tracking/).
+You can check the last reported progress from your laptop even when the build
+machine is offline. Publishing a snapshot leaves the worktree and its files
+where they are.
+
+Use [the self-hosting guide](/docs/self-hosting/) to run the server and its
+Postgres database. SSH works independently, so you can skip this setup
+if you just want to work on a remote machine.
+
+## Remote development over SSH
+
 Vocabulary: the **controller** is the machine running `mp` (your laptop); a
 **box** is the ssh destination it talks to. mp's `--host` flag and the
 `"host"` field in registry rows and JSON name a box.
@@ -12,7 +30,7 @@ Vocabulary: the **controller** is the machine running `mp` (your laptop); a
 mp can work on another machine in two ways, both built on the same **proxy**:
 your local `mp` forwards a command over ssh to an `mp` binary on the box,
 which runs it exactly where the repo and worktrees live. Worktree paths,
-lifecycle hooks, multiplexer sessions, and forge auth (`gh`/`glab`) all resolve on
+lifecycle hooks, multiplexer sessions, and optional [Git forge](/docs/git-forge/) credentials (`gh`/`glab`) all resolve on
 the box — nothing is emulated on the controller.
 
 | Model | What lives on the box | How you address it |

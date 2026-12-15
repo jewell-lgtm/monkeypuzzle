@@ -1,6 +1,8 @@
 ---
 title: "Docker Development Environment"
-order: 9
+order: 14
+section: "Contributing"
+label: "Docker setup"
 ---
 <!-- Generated from docs/docker-development.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
 This document describes how to use the Docker-based development environment for monkeypuzzle. This is the **preferred way to create reproducible issues** when contributing to the project.
@@ -10,7 +12,7 @@ This document describes how to use the Docker-based development environment for 
 The Docker development environment provides:
 
 - **Ubuntu 24.04** base system
-- **Go 1.24.11** (matching the project's toolchain)
+- **Go 1.26.4** (matching the project's toolchain)
 - **mp CLI** pre-built and available in PATH
 - **git** for version control
 - **tmux**, if you want per-piece multiplexer sessions (optional)

@@ -1,5 +1,9 @@
 # Contributing to Monkeypuzzle
 
+I encourage you to [fork Monkeypuzzle](https://github.com/jewell-lgtm/monkeypuzzle/fork) and try your fix in your own workflow. If you’d like to see the change in Monkeypuzzle, please [open a feature request](https://github.com/jewell-lgtm/monkeypuzzle/issues/new) rather than submitting a pull request.
+
+Describe the problem, what you expected to happen and how your fix works. A link to the relevant commit in your fork is welcome.
+
 > **Testing Philosophy**: We use outside-in testing. Every new feature starts with an integration test that proves the happy path works. Unit tests fill in edge cases. See [docs/contributing.md](docs/contributing.md) for details.
 >
 > **Reviewing**: See [docs/reviewing.md](docs/reviewing.md) for code review guidelines.
@@ -32,7 +36,7 @@ This provides a clean Ubuntu environment with Go, git, tmux, gh CLI, and mp pre-
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/jewell-lgtm/monkeypuzzle.git
+git clone https://github.com/YOUR-USERNAME/monkeypuzzle.git
 cd monkeypuzzle
 ```
 
@@ -45,15 +49,15 @@ go mod download
 3. Build:
 
 ```bash
-go build -o mp .
+go build -o mp ./apps/mp
 ```
 
 **Prerequisites:**
 
-- Go 1.24+ (see `go.mod` for exact version)
+- Go 1.26+ (see `go.mod` for exact version)
 - git (for the piece commands)
 - tmux (for the piece commands)
-- gh CLI (for GitHub PR provider)
+- `gh` for GitHub or `glab` for GitLab when testing Git forge commands
 
 ## Project Structure
 
@@ -101,7 +105,7 @@ monkeypuzzle/
 # Unit tests only (fast feedback during development)
 go test ./...
 
-# All tests including integration (before PR, CI)
+# All tests including integration (CI)
 go test -tags=integration ./...
 
 # Specific package with verbose output
@@ -152,7 +156,7 @@ fix: handle empty project name in init
 docs: update README with new flags
 ```
 
-## Pull Requests
+## Testing your fix
 
 1. Create a feature branch from `main`
 2. **Write integration test for happy path first**
@@ -161,7 +165,7 @@ docs: update README with new flags
 5. Ensure all tests pass: `go test -tags=integration ./...`
 6. Ensure code is vetted: `go vet ./...`
 7. **If reporting a bug**, include Docker reproduction steps (see [docs/docker-development.md](docs/docker-development.md))
-8. Open a PR with a clear description
+8. Describe the result in your feature request.
 
 See [docs/reviewing.md](docs/reviewing.md) for what reviewers look for.
 
@@ -183,7 +187,7 @@ Include the Docker commands and output in your bug report.
 
 ## Adding Providers
 
-To add a new PR provider:
+To support another Git forge in the current CLI:
 
 1. Add to valid values in `internal/core/init/input.go`:
 

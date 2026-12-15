@@ -3,8 +3,7 @@
 ## Prerequisites
 
 - **Git**
-- **`gh`** (GitHub) or **`glab`** (GitLab), authenticated, for `mp pr create`
-- **Go 1.24+**, only if you build from source
+- **Go 1.26+**, only if you build from source
 
 A multiplexer (tmux, zellij, cmux, herdr) is optional; see
 [Integrations](integrations.md#multiplexers). If you want each piece to get
@@ -20,7 +19,11 @@ its own workspace with agent status tracked per pane, start with
 brew install jewell-lgtm/tap/monkeypuzzle
 ```
 
-### Via go install
+Homebrew and the [release archives](https://github.com/jewell-lgtm/monkeypuzzle/releases)
+include `mp`, `mp-mcp` and `mp-desk`. To coordinate agents, follow the
+[Desk setup guide](desk.md#set-up-desk).
+
+### CLI only via go install
 
 ```bash
 go install github.com/jewell-lgtm/monkeypuzzle/apps/mp@latest
@@ -31,8 +34,8 @@ go install github.com/jewell-lgtm/monkeypuzzle/apps/mp@latest
 ```bash
 git clone https://github.com/jewell-lgtm/monkeypuzzle.git
 cd monkeypuzzle
-make build                  # → bin/mp
-sudo mv bin/mp /usr/local/bin/   # or add bin/ to PATH
+make install                # installs mp, mp-mcp and mp-desk in ~/.local/bin
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## Set up your shell
@@ -58,7 +61,7 @@ a repo, whether it's an mp project and whether `gh`/`glab` is authenticated.
 
 ## Initialize a project
 
-In your repo:
+In an existing Git repo, run
 
 ```bash
 cd path/to/your/repo
@@ -67,12 +70,16 @@ mp init
 
 On first use mp asks which multiplexer you use; the default, `none`, is the
 plain-terminal setup this guide uses (`mp config set multiplexer …` changes it
-later). Then the wizard asks for a project name (defaults to the directory
-name) and a PR provider (`github` or `gitlab`). It creates `.monkeypuzzle/`
+later). The wizard asks for a project name and creates `.monkeypuzzle/`
 with the project config and a `.gitignore` for the piece worktrees, and
 registers the project so `mp go` can find it.
 
-For scripts or CI, skip the wizards:
+The current wizard asks which Git forge you use, GitHub or GitLab. Accept the
+default for a local project. You can follow this guide without signing in or
+installing either service's CLI. The [Git Forge Plugin](git-forge.md)
+adds the `mp pr` command.
+
+For scripts or CI, supply the current wizard fields explicitly.
 
 ```bash
 mp config set multiplexer none   # the first-run choice, once per machine
@@ -83,15 +90,15 @@ mp init --schema | jq '.name = "custom-name"' | mp init
 
 ## Your first piece
 
+Try this in a repo where you can merge into main locally. If your team
+requires review, follow its process before cleanup instead.
+
 ```bash
-mp create --name my-feature   # branch + worktree off main; your shell moves into it
+mp create --name my-feature   # choose Switch to my-feature, then run the printed cd command if needed
 
 # ... make your changes, commit ...
 
-mp pr create --draft          # push the branch, open a draft PR/MR
-mp pr ready                   # flip it to ready for review
-mp merge                      # squash into main — or merge the PR on the forge
-                              #   (mp config set merge_strategy forge)
+mp merge --local              # squash into main in the main checkout
 mp done                       # remove the worktree now it's merged
 ```
 
@@ -99,8 +106,7 @@ mp done                       # remove the worktree now it's merged
 worktree anyway and keeps the branch. When the worktree you're standing in is
 removed, the shell wrapper takes you back to the main repo.
 
-Each step fires the matching lifecycle hook if you've dropped one in
-`.monkeypuzzle/hooks/`; see [Hooks](workflow.md#hooks).
+To install dependencies when you create a piece, see [Per-piece dev setup](workflow.md#per-piece-dev-setup).
 
 ## Getting around
 
@@ -125,4 +131,4 @@ Without the shell wrapper, `cd "$(mp switch my-feature)"` does the same as
 - [Workflow guide](workflow.md): [stacking](workflow.md#stacking) pieces, gates, hook recipes
 - [Commands reference](commands.md): every flag and JSON shape
 - [Integrations](integrations.md): editors, [herdr](integrations.md#herdr), tmux and other multiplexers, coding agents
-- [Remote development](remote-development.md): drive a project on another machine, or place single pieces on a box with `mp create --remote`
+- [Machines Plugin](remote-development.md) — drive a project on another machine, or place single pieces on a box with `mp create --remote`

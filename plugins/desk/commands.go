@@ -169,12 +169,19 @@ func runStart(ctx context.Context, in startInput) error {
 	res.Launcher = launcher
 	if launchErr != nil {
 		res.LaunchError = launchErr.Error()
+		// Keep the brief for a retry, but never leave a failed launch marked working.
+		if err := withStore(func(s *Store) error {
+			_, err := s.db.Exec("UPDATE pieces SET state='held', line=?, updated_at=? WHERE piece_id=? AND updated_at=? AND state='working' AND line='started by the desk'", "Launch failed. Retry with --piece "+created.Name, now().UnixMilli(), created.ID, t.UnixMilli())
+			return err
+		}); err != nil {
+			return fmt.Errorf("launch failed: %w; recording status: %v", launchErr, err)
+		}
 	}
 	if wantJSON(in.json) {
 		if err := cli.PrintJSON(res); err != nil {
 			return err
 		}
-	} else {
+	} else if launchErr == nil {
 		fmt.Printf("Started %s/%s on desk %s\n", projectName, created.Name, desk)
 	}
 	if launchErr != nil {
@@ -433,7 +440,7 @@ func deskEntry(s *Store, show mpPieceShow, cfg Config) (Entry, error) {
 // --- board -------------------------------------------------------------------
 
 func boardCmd() *cobra.Command {
-	var asJSON, all bool
+	var asJSON, all, plain bool
 	cmd := &cobra.Command{
 		Use:   "board",
 		Short: "One line per piece, the ones that need you first",
@@ -466,12 +473,12 @@ contradicts what mp sees is flagged. Pieces mp no longer lists drop off.
 					}
 					return cli.PrintJSON(map[string]any{"desk": desk, "pieces": rows})
 				}
-				printBoard(os.Stdout, rows, now())
-				return nil
+				return showBoard(cmd.Context(), s, desk, rows, plain)
 			})
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output JSON even on a terminal")
+	cmd.Flags().BoolVar(&plain, "plain", false, "Print a snapshot without opening the interactive board")
 	cmd.Flags().BoolVar(&all, "all", false, "Every piece mp knows, not just this desk's")
 	return cmd
 }

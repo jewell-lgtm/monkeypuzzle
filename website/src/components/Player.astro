@@ -1,0 +1,56 @@
+---
+import Logo from './Logo.astro';
+import PieceChooser from './PieceChooser.astro';
+import MuxFrame, { type Props as MuxStep } from './MuxFrame.astro';
+type Step = string | MuxStep | { piece: string; current: string; destination: string };
+type Props = {
+  title: string;
+  replace?: boolean;
+} & ({ steps: Step[]; modes?: never } | { modes: Step[][]; steps?: never });
+const { title, steps = [], replace, modes } = Astro.props;
+const environments = modes && !Astro.slots.has('toolbar') ? ['none', 'tmux', 'herdr'] : [];
+---
+
+<div class="player" data-replace={replace} role="group" aria-label={title}>
+  <div class="bar">
+    <Logo variant="mark" size={19} />
+    {title}
+    <slot name="toolbar" />
+  </div>
+  {(modes ?? [steps]).map((frames, i) => (
+    <div class="track" data-environment={environments[i]} hidden={i > 0}>
+      {frames.map((frame) => (
+        <div class="frame">
+          {typeof frame !== 'string' ? (
+            'mux' in frame ? <MuxFrame {...frame} /> : <PieceChooser {...frame} />
+          ) : frame.split('\n').map((line) => (
+            <div
+              class:list={[
+                {
+                  command: /^[$❯◆]/.test(line),
+                  success: /^[✓●▶]/.test(line),
+                  ask: line.includes('needs you'),
+                },
+              ]}
+            >{line}</div>
+          ))}
+        </div>
+      ))}
+    </div>
+  ))}
+  <div class="controls" hidden>
+    <button data-play>Pause</button>
+    <button data-replay>Replay</button>
+    <div class="stepper" role="group" aria-label="Animation steps">
+      <button data-back aria-label="Previous step">←</button>
+      <span class="count"></span>
+      <button data-next aria-label="Next step">→</button>
+    </div>
+    <button data-all aria-pressed="false">
+      Transcript
+    </button>
+  </div>
+</div>
+<script>
+  import '../lib/player';
+</script>

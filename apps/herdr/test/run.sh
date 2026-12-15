@@ -37,6 +37,16 @@ assert_eq() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+manifest="$DIR/../herdr-plugin.toml"
+assert_eq "no default shortcuts" "$(grep -c 'keys.command' "$manifest")" "0"
+assert_eq "shortcut guide action and popup" "$(grep -c '^id = "bindings"' "$manifest")" "2"
+guide="$(bash "$SCRIPTS/bindings.sh" </dev/null)"
+assert_eq "recommended shortcuts" "$(awk -F'"' '/^key =/ {k=$2} /^command =/ {print k, $2}' <<<"$guide")" \
+	"prefix+m monkeypuzzle.open
+prefix+a monkeypuzzle.create
+prefix+u monkeypuzzle.blocked"
+
+
 # Canned `mp go --json` output: two real projects (one with pieces and
 # adoptable branches, one bare) plus a non-project entry that must be filtered
 # out. dark-mode is an adopted branch whose name differs from the piece name.

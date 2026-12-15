@@ -1,0 +1,56 @@
+---
+interface Props {
+  piece: string;
+  current: string;
+  destination: string;
+}
+const { piece, current, destination } = Astro.props;
+---
+<div class="chooser" role="group" aria-label={`Switch to ${piece}?`}>
+  <strong>Switch to {piece}?</strong>
+  <button type="button" data-result={current}>Stay here</button>
+  <button type="button" data-result={destination}>Switch to {piece}</button>
+  <small>↑/↓ move • enter select • esc cancel</small>
+  <output></output>
+</div>
+<style>
+  .chooser { white-space: normal; }
+  strong { color: var(--mp-text); }
+  button {
+    display: block;
+    background: none;
+    border: none;
+    padding: 6px 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+  button::before { content: '→ '; visibility: hidden; }
+  .chooser:not(:focus-within) button:first-of-type,
+  button:focus, button:hover { color: var(--mp-green-300); }
+  .chooser:not(:focus-within) button:first-of-type::before,
+  button:focus::before { visibility: visible; }
+  small { display: block; color: var(--mp-ink-300); }
+  output { white-space: pre-wrap; display: block; min-height: 1.7em; color: var(--mp-green-100); }
+</style>
+<script>
+  for (const chooser of document.querySelectorAll<HTMLElement>('.chooser')) {
+    const buttons = [...chooser.querySelectorAll('button')];
+    const output = chooser.querySelector('output')!;
+    for (const button of buttons) {
+      button.onclick = () => {
+        button.focus({ preventScroll: true });
+        output.value = button.dataset.result!;
+      };
+    }
+    chooser.addEventListener('keydown', (event) => {
+      switch (event.key) {
+        case 'ArrowUp': case 'k': buttons[0].focus(); break;
+        case 'ArrowDown': case 'j': buttons[1].focus(); break;
+        case 'Escape': case 'q': buttons[0].click(); break;
+        default: return;
+      }
+      event.preventDefault();
+    });
+  }
+</script>

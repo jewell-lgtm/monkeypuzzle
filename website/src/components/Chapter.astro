@@ -1,0 +1,20 @@
+---
+interface Props {
+  title: string;
+  heading?: 'h2' | 'h3';
+  label?: string;
+  id?: string;
+}
+const { title, label, id, heading: Heading = "h2" } = Astro.props;
+---
+
+<section class="chapter" id={id}>
+  <div class="copy">
+    {label && <div class="kicker">{label}</div>}
+    <Heading>{title}</Heading>
+    <slot />
+  </div>
+  <div class="visual">
+    <slot name="visual" />
+  </div>
+</section>

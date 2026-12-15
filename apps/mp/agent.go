@@ -243,8 +243,7 @@ func runAgentSend(cmd *cobra.Command, args []string) error {
 // runAgentFocus resolves a target agent (by id/piece, or the most urgent
 // blocked one) and moves the client to it: switch-client + pane select when
 // its session is still live, else a plain piece switch. This is the one mp
-// invocation behind the tmux plugin's agent picker (m a) and blocked-jump
-// (m b) chords.
+// invocation behind the tmux plugin's agent picker and blocked jump.
 func runAgentFocus(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	items, err := collectAgents(cmd)

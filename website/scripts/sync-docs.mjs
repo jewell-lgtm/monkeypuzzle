@@ -15,20 +15,31 @@ import { fileURLToPath } from 'node:url';
 // the TS module without a loader).
 const GITHUB_BLOB = 'https://github.com/jewell-lgtm/monkeypuzzle/blob/main';
 
-// Curated sidebar order; anything not listed sorts after, alphabetically.
-const ORDER = [
-  'getting-started',
-  'atoms',
-  'workflow',
-  'commands',
-  'integrations',
-  'remote-development',
-  'self-hosting',
-  'architecture',
-  'reviewing',
-  'docker-development',
-  'contributing',
-];
+// Keep the sidebar order and short labels separate from article headings.
+const sections = {
+  Guides: {
+    'getting-started': 'Getting started',
+    workflow: 'Workflow',
+    atoms: 'Core concepts',
+  },
+  Reference: { commands: 'Commands', integrations: 'Integrations' },
+  Plugins: {
+    desk: 'Desk', tmux: 'tmux', herdr: 'herdr',
+    'git-forge': 'Git Forge',
+  },
+  'Machines Plugin': {
+    'remote-development': 'Remote worktrees',
+    'server-tracking': 'Piece registry',
+    'self-hosting': 'Self-hosting',
+  },
+  Contributing: {
+    contributing: 'Contributor guide', architecture: 'Architecture',
+    'docker-development': 'Docker setup', reviewing: 'Code review',
+  },
+};
+const sidebar = Object.entries(sections).flatMap(([section, links]) =>
+  Object.entries(links).map(([slug, label]) => ({ slug, section, label }))
+);
 
 // Rewrites one markdown link target. Repo-relative .md links inside docs/
 // become site routes; anything resolving outside docs/ points at GitHub so
@@ -68,11 +79,13 @@ export function transformDoc(name, source) {
     .join('\n')
     .replace(/^\n+/, '');
 
-  const order = ORDER.indexOf(slug);
+  const order = sidebar.findIndex(entry => entry.slug === slug);
   const frontmatter = [
     '---',
     `title: ${JSON.stringify(title)}`,
-    `order: ${order === -1 ? ORDER.length : order}`,
+    `order: ${order === -1 ? sidebar.length : order}`,
+    `section: ${JSON.stringify(sidebar[order]?.section ?? 'Reference')}`,
+    `label: ${JSON.stringify(sidebar[order]?.label ?? title)}`,
     '---',
     `<!-- Generated from docs/${name} by scripts/sync-docs.mjs — edit the source, then run \`pnpm sync-docs\`. -->`,
     '',

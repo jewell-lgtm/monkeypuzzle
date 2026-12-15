@@ -23,6 +23,7 @@ And with `mp config set multiplexer herdr`, `mp agent list` / `mp wait` /
 
 | Action (`monkeypuzzle.<id>`) | What it does                                                   |
 | ---------------------------- | -------------------------------------------------------------- |
+| `bindings` | Show the suggested shortcuts and config in a popup. |
 | `open`                       | Popup picker over every piece and project main mp knows about — including pieces with a worktree but **no live workspace yet**, which herdr's switcher can't show — with a git status/log preview. Hands off to `mp switch`. Typing a name no row matches (or `ctrl-o` over one that does) creates that piece instead; `ctrl-d` finishes the highlighted piece and `ctrl-x` abandons it. |
 | `create`                     | Popup: pick a project, name the piece (or leave blank and describe it as a prompt) → `mp create`. `ctrl-o` in the `open` picker with nothing typed lands here. |
 | `adopt`                      | Popup picker over adoptable local/remote branches → `mp switch --branch` adopts one as a piece. |
@@ -91,25 +92,34 @@ herdr plugin link ~/path/to/monkeypuzzle/apps/herdr
 
 ## Key bindings
 
-Bind the actions in your herdr config, e.g.:
+The plugin binds no keys by default. Ask it to show the recommended config in a popup.
+
+```sh
+herdr plugin action invoke bindings --plugin monkeypuzzle
+```
+
+After your prefix, **m** opens the **Monkeypuzzle** picker, **a** **adds** a piece
+and **u** takes you to an agent waiting for you to **unblock** it.
+Copy the blocks you want into `~/.config/herdr/config.toml`.
 
 ```toml
 [[keys.command]]
 key = "prefix+m"
 type = "plugin_action"
 command = "monkeypuzzle.open"
-description = "monkeypuzzle: open piece"
+
+[[keys.command]]
+key = "prefix+a"
+type = "plugin_action"
+command = "monkeypuzzle.create"
 
 [[keys.command]]
 key = "prefix+u"
 type = "plugin_action"
 command = "monkeypuzzle.blocked"
-description = "monkeypuzzle: jump to blocked agent"
 ```
 
-The examples preserve herdr’s sidebar (`prefix+b`) and tab navigation
-(`prefix+c`, `prefix+n`). Use `prefix+a` for `monkeypuzzle.create` and
-`prefix+u` for blocked agents.
+Run `herdr config check` and then `herdr server reload-config`.
 
 ## Hook coexistence
 

@@ -29,7 +29,7 @@ var fields = []Field{
 	},
 	{
 		Name:        "pr_provider",
-		Description: "How PRs/MRs are managed",
+		Description: "Git forge (GitHub or GitLab)",
 		Required:    true,
 		Default:     "github",
 		ValidValues: []string{"github", "gitlab"},

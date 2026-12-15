@@ -1,6 +1,6 @@
-# mp-server — the global piece registry
+# mp-server — the Machines Plugin registry
 
-mp-server is the central registry of pieces published from different machines
+The [Machines Plugin](../../docs/remote-development.md) includes mp-server as its optional central registry of pieces published from different machines
 and developers. Accounts are private initially: each developer can see only
 their own published pieces, across their machines and projects. The CLI remains
 fully local unless the developer explicitly invokes `mp tracking`.

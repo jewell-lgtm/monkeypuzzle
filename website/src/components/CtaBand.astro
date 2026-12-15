@@ -1,17 +1,15 @@
 ---
-import Badge from './Badge.astro';
 import Button from './Button.astro';
-import { GITHUB_URL, TURNSTILE_SITE_KEY } from '../config';
+import { GITHUB_URL } from '../config';
 ---
 
-<section class="section" style="padding-top:0" id="get-started">
+<section class="section" style="padding-top:0" id="updates">
   <div class="site">
     <div class="band">
-      <Badge tone="green" dot>the CLI is free &amp; open source</Badge>
-      <h2 style="margin-top:16px">Ship in small pieces.</h2>
-      <p>
-        Start with the free CLI today — the install command is at the top of the
-        page. Leave your email to follow what ships next.
+      <h2>Monkeypuzzle updates</h2>
+      <p id="updates-notice">
+        We'll email you when there's something new to try. Unsubscribe at any time.
+        <a href="/privacy">Privacy policy</a>
       </p>
       <div class="band__actions">
         <!--
@@ -20,7 +18,7 @@ import { GITHUB_URL, TURNSTILE_SITE_KEY } from '../config';
           success (form swapped for confirmation) / error (inline, recoverable).
           The action returns outcomes as data, not exceptions.
         -->
-        <form class="band__form" id="waitlist-form" novalidate>
+        <form class="band__form" id="waitlist-form" method="post" novalidate>
           <input
             type="email"
             name="email"
@@ -28,6 +26,7 @@ import { GITHUB_URL, TURNSTILE_SITE_KEY } from '../config';
             maxlength="254"
             placeholder="you@yourco.dev"
             aria-label="Email address"
+            aria-describedby="updates-notice"
             autocomplete="email"
           />
           <!-- Honeypot: invisible to humans (CSS + tabindex + aria-hidden);
@@ -40,17 +39,9 @@ import { GITHUB_URL, TURNSTILE_SITE_KEY } from '../config';
             autocomplete="off"
             aria-hidden="true"
           />
-          <!-- Turnstile (implicit render): injects a hidden
-               cf-turnstile-response input into this form's data.
-               interaction-only = invisible unless Cloudflare wants a check. -->
-          <div
-            class="cf-turnstile"
-            data-sitekey={TURNSTILE_SITE_KEY}
-            data-appearance="interaction-only"
-            data-size="flexible"
-          ></div>
+          <div class="cf-turnstile"></div>
           <Button size="lg" variant="accent" type="submit" iconTrailing="ArrowRight">
-            Follow what ships next
+            Email me updates
           </Button>
         </form>
         <Button size="lg" variant="secondary" icon="Github" href={GITHUB_URL}>Star on GitHub</Button>
@@ -58,16 +49,12 @@ import { GITHUB_URL, TURNSTILE_SITE_KEY } from '../config';
       <p class="band__form-msg" id="waitlist-msg" role="status" aria-live="polite"></p>
       <noscript>
         <p class="band__form-msg">
-          JavaScript is off — star <a href={GITHUB_URL}>the repo</a> or watch releases to follow along instead.
+          This form needs JavaScript. You can also watch <a href={GITHUB_URL + '/releases'}>GitHub releases</a>.
         </p>
       </noscript>
     </div>
   </div>
 </section>
-
-<!-- Turnstile loader (implicit render finds .cf-turnstile). is:inline so
-     Astro doesn't try to bundle a cross-origin script. -->
-<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 
 <style>
   /* Top-align so the Star button keeps its own height beside the form. */
@@ -151,35 +138,125 @@ import { GITHUB_URL, TURNSTILE_SITE_KEY } from '../config';
     msg.textContent = text;
   }
 
-  form?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!input || !button || button.disabled) return; // disabled = in flight (double-click guard)
+  if (form && input && button) {
+    const widget = form.querySelector<HTMLElement>('.cf-turnstile')!;
+    const label = button.textContent;
+    let loading = false;
+    let pending = false;
+    let submitting = false;
+    let reset: (() => void) | undefined;
 
-    input.setAttribute('aria-invalid', 'false');
-    const original = button.textContent;
-    button.disabled = true;
-    button.textContent = 'Sending…';
+    let token = '';
+    let needsReset = false;
 
-    try {
-      const { data, error } = await actions.subscribe(new FormData(form));
-      if (error || !data) {
-        show('err', 'Something went wrong — please try again.');
-      } else if (data.ok) {
-        show('ok', data.message);
-        form.reset();
-        if (data.code === 'added') input.disabled = true;
-      } else {
-        show('err', data.message);
-        if (data.code === 'invalid') input.setAttribute('aria-invalid', 'true');
-      }
-    } catch {
-      show('err', 'Network hiccup — check your connection and try again.');
-    } finally {
+    const retry = (message: string) => {
+      pending = false;
       button.disabled = false;
-      button.textContent = original;
-      // Turnstile tokens are single-use: re-arm the widget after every
-      // attempt so a retry (bot_check, network hiccup) gets a fresh token.
-      (window as { turnstile?: { reset?: () => void } }).turnstile?.reset?.();
+      button.textContent = label;
+      show('err', message);
     }
-  });
+
+    const loadCheck = async () => {
+      if (loading || reset || submitting) return;
+      loading = true;
+      try {
+        const response = await fetch('/api/signup', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+        const { siteKey, action } = await response.json();
+        if (!response.ok || !siteKey) {
+          retry('Email signups are paused. Please try again later.');
+          return;
+        }
+        const turnstile = await loadTurnstile();
+        const id = turnstile.render(widget, {
+          sitekey: siteKey, action, appearance: 'interaction-only', size: 'flexible',
+          callback: (value: string) => {
+            token = value;
+            needsReset = false;
+            if (pending) form.requestSubmit();
+          },
+          'expired-callback': () => { token = ''; needsReset = true; },
+          'error-callback': () => {
+            token = '';
+            needsReset = true;
+            retry('The spam check failed. Please try again.');
+          },
+        });
+        reset = () => turnstile.reset(id);
+      } catch {
+        retry('The spam check could not load. Please try again.');
+      } finally {
+        loading = false;
+      }
+    }
+
+    input.addEventListener('focus', loadCheck, { once: true });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (submitting || input.disabled) return;
+      if (!input.checkValidity()) {
+        input.setAttribute('aria-invalid', 'true');
+        retry('Enter a valid email address.');
+        return;
+      }
+      input.setAttribute('aria-invalid', 'false');
+      if (!token) {
+        pending = true;
+        show('ok', 'Checking your submission…');
+        if (reset && needsReset) {
+          needsReset = false;
+          reset();
+        } else await loadCheck();
+        return;
+      }
+      pending = false;
+      const payload = new FormData(form);
+      payload.set('cf-turnstile-response', token);
+      token = '';
+      submitting = true;
+      button.disabled = true;
+      button.textContent = 'Sending…';
+      try {
+        const { data, error } = await actions.subscribe(payload);
+        if (error || !data) {
+          retry("We couldn't save your email. Please try again.");
+        } else if (data.ok) {
+          show('ok', data.message);
+          form.reset();
+          input.disabled = true;
+          button.textContent = 'Subscribed';
+        } else {
+          retry(data.message);
+          if (data.code === 'invalid') input.setAttribute('aria-invalid', 'true');
+        }
+      } catch {
+        retry('Check your connection and try again.');
+      } finally {
+        submitting = false;
+        if (!input.disabled) reset?.();
+      }
+    });
+  }
+
+  type Turnstile = {
+    render: (element: HTMLElement, options: Record<string, unknown>) => string;
+    reset: (id: string) => void;
+  };
+
+  function loadTurnstile(): Promise<Turnstile> {
+    const client = window as Window & { turnstile?: Turnstile };
+    if (client.turnstile) return Promise.resolve(client.turnstile);
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      const timer = window.setTimeout(() => { script.remove(); reject(); }, 12000);
+      script.onload = () => {
+        clearTimeout(timer);
+        if (client.turnstile) resolve(client.turnstile);
+        else reject();
+      };
+      script.onerror = () => { clearTimeout(timer); reject(); };
+      document.head.append(script);
+    });
+  }
 </script>

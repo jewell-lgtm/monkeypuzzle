@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # monkeypuzzle tmux plugin entry point.
 #
-# TPM runs this file once at tmux start. It only binds keys — the actual work
-# lives in scripts/, run inside a display-popup so it never disturbs the current
-# pane layout. The popup talks to the `mp` CLI: reads via `--json`, and switch /
-# create via the stateless API plus MP_TMUX_PLUGIN=1 (set in helpers.sh) so mp
-# performs the tmux switch-client itself.
-#
-# All actions live in a "monkeypuzzle" key table entered via prefix + the
-# table key (default m), so every chord is prefix m <letter> and the plugin
-# claims exactly one key in the root prefix table.
+# Loading the plugin never reserves a key unless @monkeypuzzle-key was set.
+# Keep the suggested config available even outside a running tmux server.
+if [[ "${1:-}" == "--bindings" ]]; then
+	cat <<'CONFIG'
+# ~/.config/tmux/tmux.conf — before loading the plugin or starting TPM
+set -g @monkeypuzzle-key 'P'
+# After your prefix, press P (Pieces), then:
+# p picker · c create · g go to branch · a agents · b blocked · t toggle sidecar · m menu
+# Reload with: tmux source-file ~/.config/tmux/tmux.conf
+CONFIG
+	exit 0
+fi
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
@@ -24,7 +27,11 @@ tmux_opt() {
 	fi
 }
 
-table_key="$(tmux_opt '@monkeypuzzle-key' 'm')"
+table_key="$(tmux_opt '@monkeypuzzle-key' '')"
+if [[ -z "$table_key" ]]; then
+	tmux display-message "mp: no shortcuts enabled. To opt in, add set -g @monkeypuzzle-key 'P' before the plugin in ~/.config/tmux/tmux.conf"
+	exit 0
+fi
 mp_bin="$(tmux_opt '@monkeypuzzle-bin' 'mp')"
 width="$(tmux_opt '@monkeypuzzle-popup-width' '80%')"
 height="$(tmux_opt '@monkeypuzzle-popup-height' '70%')"
@@ -44,7 +51,7 @@ popup() {
 
 popup p switch.sh # pick a piece / project main session
 popup c create.sh # create a new piece
-popup g branch.sh # paste a branch/piece name: switch, adopt, or create
+popup g go to branch.sh # paste a branch/piece name: switch, adopt, or create
 popup a agents.sh # pick a live agent, focus its pane
 
 # Jump straight to the first blocked agent — no picker, no popup.

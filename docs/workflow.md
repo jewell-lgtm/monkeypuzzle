@@ -1,6 +1,9 @@
 # Workflow guide
 
-Monkeypuzzle gives each change its own branch, its own git worktree and, when you're ready, its own PR. You cut a piece, stack more pieces on it if the change is big, open the PRs, merge, and clean up. mp fires a shell hook at every one of those transitions, so label state machines, reviewer policies and notifications live in your scripts, not in mp.
+Each piece has its own Git worktree. You can switch pieces with uncommitted
+edits, stack one piece on another and clean up after a merge. You can do all of this
+without a Git forge. See the [Git Forge Plugin](git-forge.md)
+for reviews on GitHub or GitLab.
 
 ## Core concepts
 
@@ -16,7 +19,6 @@ A **piece** is one change. Each piece:
 - Has its own branch
 - Lives in its own git worktree at `<repo>/.monkeypuzzle/pieces/<piece-name>/`, gitignored inside the repo
 - Can have a parent piece, which makes it part of a [stack](#stacking)
-- Gets its own PR/MR when you run `mp pr create`
 
 Git still owns refs and linked checkouts, and optional terminal integrations
 still own their sessions. mp owns neither abstraction: it owns the piece,
@@ -34,41 +36,25 @@ a read-only JSON list without a TTY. See [the worktree atom](atoms.md#worktree).
 
 ### Why hooks?
 
-Workflows differ. PHProcess flips GitLab labels on draft→ready; another team auto-assigns reviewers; another posts to Slack; another runs `cargo fmt` on piece create. mp does the worktree/branch/PR orchestration and emits a hook at every transition. The hook is a shell script, so it can do whatever you want. Every transition is also appended to a global history log, hook or not; read it with [`mp history`](./commands.md#mp-history).
+Use a shell hook to install dependencies in a new worktree or run tests before
+a local merge. Run [mp history](commands.md#mp-history) to see past transitions,
+including those without hooks.
 
 ## A common recipe
 
-One way to run a piece end to end. Every step is optional and every gate below has a bypass; hooks decide what your flow needs.
+For a project that allows local merges, start on main with
+[shell integration](integrations.md#shell) enabled.
 
+```sh
+mp create --name fix-login   # choose Switch to fix-login
+# Edit and commit in the new worktree.
+mp update          # bring in changes from main if needed
+mp merge --local   # squash the piece into main
+mp done            # remove the merged piece's worktree
 ```
-mp create [--name <name> | --prompt <text>]
-        │
-        ▼  on-piece-create.sh   (detached, fire-and-forget; logs to .monkeypuzzle/logs/)
-        │
-   worktree ready
-        │
-        ▼  (work, commit)
-        │
-        ▼  before-piece-update.sh / after-piece-update.sh   (env: MP_MAIN_BRANCH)
-   mp update — merge main in
-        │
-        ▼  before-pr-create.sh               (env: MP_PR_BASE_BRANCH)
-   mp pr create [--draft] — push + open PR/MR
-        ▼  after-pr-create.sh                (env: MP_PR_NUMBER, MP_PR_URL, MP_PR_BASE_BRANCH)
-        │
-        ▼  (review, iterate)
-        │
-        ▼  before-pr-ready.sh                (env: MP_PR_NUMBER, MP_PR_URL, MP_PR_BASE_BRANCH)
-   mp pr ready — flip draft to ready
-        ▼  after-pr-ready.sh                 (same env)
-        │
-        ▼  before-piece-merge.sh             (env: MP_MAIN_BRANCH)
-   mp merge — squash into main, or merge the PR on the forge (merge_strategy)
-        ▼  after-piece-merge.sh              (same env)
-        │
-        ▼  is-piece-done.sh (optional)       — exit 0 = merged (for squash-merge detection)
-   mp done / cleanup — remove the worktree
-```
+
+For projects that require review, use the team's merge process.
+The [Git Forge Plugin guide](git-forge.md) covers draft requests and hosted merges.
 
 ### Gates and their bypasses
 
@@ -82,9 +68,46 @@ mp create [--name <name> | --prompt <text>]
 
 Piece basics always available to every hook: `MP_PIECE_NAME`, `MP_WORKTREE_PATH`, `MP_REPO_ROOT`. Pieces placed on a remote box get two more; see [Remote development](remote-development.md#hooks).
 
+## Handovers
+
+Keep the brief with the work. Every agent that starts in the piece can find
+the same notes, even when you change editors or start a fresh session.
+Install or refresh the [mp skill](commands.md#mp-skill) with `mp skill create`
+in the project, or use `mp skill create --user` to make it available across projects.
+
+Choose one of these ways to create the piece.
+
+- Run `mp create` and press Tab to select **Handover file**. Enter a path and press Enter.
+- Choose **Markdown** to type or paste the brief. Enter adds a line. Ctrl+S creates the piece.
+- Pass an existing file with `mp create --handover ~/handovers/preserve-basket.md`.
+- Pipe Markdown into `mp create --handover -`.
+
+```bash
+printf '%s\n' '# Preserve basket' 'Add an item as a guest, then sign in.' \
+  'The basket empties. Write a failing test.' | mp create --handover -
+```
+
+The file stem or first `# Heading` supplies the piece name. Use `--name` to
+override it. Without either, mp generates a name. Start your agent in the
+new worktree. The skill tells it to check `mp status --json` for the handover.
+
+By default mp writes `.DONOTCOMMIT/HANDOVER.md` under the worktree root
+before running the setup hook. The file is private to your checkout and
+excluded from Git. Keep the original if you’ll need it after removing the
+worktree. Change the destination for future pieces with
+`mp config set handover_path .notes/brief.md`. Existing pieces remember
+where their copies live.
+
+Core handles the file. To launch an agent as well, use the optional
+[Desk plugin](desk.md) and `mp desk start --handover`.
+One agent runs Desk, delegates tasks and routes questions and replies between
+pieces. Each agent reports a short status and keeps its working context in its own piece.
+
 ## Stacking
 
-A big change goes up as a stack of small pieces, each with its own PR targeting the piece below it. mp records each piece's parent and keeps the stack in sync. The full flag reference is in [`mp stack`](commands.md#mp-stack).
+Stack pieces when one change depends on another. Each piece records its
+parent so mp can bring changes down the stack in order. See
+[mp stack](commands.md#mp-stack) for the flags.
 
 ```bash
 mp create --name auth-model                  # base piece, off main
@@ -95,15 +118,13 @@ mp create --name auth-ui --parent auth-model # child piece, separate worktree
 
 `append` is the lightweight, sequential form: another branch in the current
 piece's worktree. `create --parent` is the parallel form: another piece with its
-own worktree. Both record the base relationship used by `mp pr create`; see
-[Stack](atoms.md#stack) for the two-level topology.
-
-`mp pr create` in a stacked piece targets the parent's branch, so each PR shows only its own diff.
+own worktree. Both record a base branch. See [Stack](atoms.md#stack)
+for the two ways to build a stack.
 
 Keep the stack current as main moves and lower pieces change:
 
 ```bash
-mp stack status            # the tree, PR/MR state, and drift vs the forge
+mp list                    # the local piece tree
 mp stack sync              # preview: which pieces would be synced (dry-run)
 mp stack sync --apply      # update main from origin, then merge each parent into its children
 mp stack sync --strategy rebase --apply   # rebase instead of merge
@@ -113,7 +134,7 @@ mp stack undo              # restore every branch to the snapshot the last sync 
 
 `mp sync` does the same for one piece: it merges `origin/<parent>` into the piece you're in.
 
-When a lower piece merges, `mp done` (and `mp abandon`, `mp cleanup`) re-homes its children onto its parent. Run `mp stack sync --apply` to restack them, and `mp stack status --apply-bases` if the forge still shows the old PR bases. To move a piece by hand, `mp stack set-parent --parent <piece|main>` (metadata only; sync restacks).
+When a lower piece merges, `mp done` (and `mp abandon`, `mp cleanup`) re-homes its children onto its parent. Preview with `mp stack sync`, then run `mp stack sync --apply` to restack them. To move a piece by hand, `mp stack set-parent --parent <piece|main>` (metadata only; sync restacks).
 
 ## Moving between pieces
 
@@ -128,7 +149,7 @@ mp switch feat/new-idea --create      # brand-new name: create the piece on that
 mp open feature-a                     # open the worktree in your editor
 ```
 
-Without a multiplexer, `mp switch` and `mp create` print the worktree path. Load [`mp shell-init`](integrations.md#follow-mp-into-the-worktree-mp-shell-init) and your shell follows mp into the worktree; without it, `cd "$(mp switch feature-a)"` does the same. [`mp open`](integrations.md#editor-and-terminal-mp-open) hands the worktree to your editor or a new terminal window. With a multiplexer configured, `mp switch` attaches the piece's session instead; see [Integrations](integrations.md#multiplexers).
+Without a multiplexer, `mp switch` prints the worktree path and `mp create` offers to switch. Load [`mp shell-init`](integrations.md#follow-mp-into-the-worktree-mp-shell-init) and your shell follows mp into the worktree; without it, `cd "$(mp switch feature-a)"` does the same. [`mp open`](integrations.md#editor-and-terminal-mp-open) hands the worktree to your editor or a new terminal window. With a multiplexer configured, `mp switch` attaches the piece's session instead; see [Integrations](integrations.md#multiplexers).
 
 ### Across projects
 
@@ -146,7 +167,77 @@ pickers. See [`mp go`](commands.md#mp-go).
 
 ## Hooks
 
-Hooks are executable scripts in `.monkeypuzzle/hooks/`, named after the transition they run at. A non-zero exit aborts the calling operation, except for `after-*` hooks, where a failure logs a warning (the side effect already happened). The full list and every environment variable are in the [hooks reference](commands.md#hooks).
+Hooks are executable scripts in `.monkeypuzzle/hooks/`, named after the transition they run at. Blocking hooks can stop an operation by exiting with a non-zero status. The setup hook runs in the background, and failures in `after-*` hooks produce a warning. The full list and every environment variable are in the [hooks reference](commands.md#hooks).
+
+### Pre-merge gate
+
+Run tests before a merge can land:
+
+```bash
+# .monkeypuzzle/hooks/before-piece-merge.sh
+#!/bin/bash
+cd "$MP_WORKTREE_PATH"
+go test ./... || exit 1
+go vet ./... || exit 1
+```
+
+### Per-piece dev setup
+
+To install dependencies automatically in each new worktree, create
+`.monkeypuzzle/hooks/on-piece-create.sh` in the main checkout. If you already
+have a hook, add the setup commands to it.
+
+For a Go project, use this script.
+
+```sh
+#!/bin/sh
+set -eu
+cd "$MP_WORKTREE_PATH"
+go mod download
+```
+
+Replace `go mod download` with your project's setup command if needed. Make
+the file executable from the root of the main checkout.
+
+```sh
+chmod +x .monkeypuzzle/hooks/on-piece-create.sh
+```
+
+The next time you run `mp create`, mp starts the hook in the background.
+You can enter the worktree while dependencies are still downloading.
+If setup fails, mp keeps the piece. Check the log in the main checkout
+for errors. For a piece named `fix-login`, run
+
+```sh
+tail -n 50 .monkeypuzzle/logs/on-piece-create-fix-login.log
+```
+
+Setting up a remote box for placed pieces has its own hook, `on-box-connect.sh`; see [Remote development](remote-development.md#hooks).
+
+### Post-merge promote
+
+Cherry-pick onto a staging branch after merge. `mp merge` only knows about one downstream, so multi-stage deploys live in this hook:
+
+```bash
+# .monkeypuzzle/hooks/after-piece-merge.sh
+#!/bin/bash
+cd "$MP_REPO_ROOT"
+git fetch origin staging:staging
+git checkout staging
+git merge "$MP_MAIN_BRANCH" --ff-only
+git push origin staging
+```
+
+## Forge support
+
+The [Git Forge Plugin](git-forge.md) adds `mp pr`.
+
+| Git forge | Review command |
+| --- | --- |
+| GitHub | `pr_provider: github`, uses `gh pr` for pull requests |
+| GitLab | `pr_provider: gitlab`, uses `glab mr` for merge requests |
+
+`mp pr create` pushes the branch and opens a PR/MR on the configured forge. Its title defaults to the piece name. Everything beyond that (labels, reviewers, downstream tickets) is hook territory.
 
 ### A worked example: GitLab MR with a label flip + reviewer
 
@@ -182,51 +273,6 @@ mp pr ready                  # ready label flip + reviewer assignment fires
 
 No `--reviewer` flag, no `--label` arg, no PHProcess-specific code in mp.
 
-### Pre-merge gate
-
-Run tests before a merge can land:
-
-```bash
-# .monkeypuzzle/hooks/before-piece-merge.sh
-#!/bin/bash
-cd "$MP_WORKTREE_PATH"
-go test ./... || exit 1
-go vet ./... || exit 1
-```
-
-### Per-piece dev setup
-
-Install deps as soon as the worktree exists:
-
-```bash
-# .monkeypuzzle/hooks/on-piece-create.sh
-#!/bin/bash
-cd "$MP_WORKTREE_PATH"
-go mod download
-```
-
-`on-piece-create.sh` runs **detached**: `mp create` doesn't wait for it, so a
-slow `go mod download` (or `npm install`, submodule init, etc.) never holds up
-the worktree being ready. Its output goes to
-`.monkeypuzzle/logs/on-piece-create-<piece-name>.log`; tail that file if a piece
-seems to be missing its dependencies.
-
-Setting up a remote box for placed pieces has its own hook, `on-box-connect.sh`; see [Remote development](remote-development.md#hooks).
-
-### Post-merge promote
-
-Cherry-pick onto a staging branch after merge. `mp merge` only knows about one downstream, so multi-stage deploys live in this hook:
-
-```bash
-# .monkeypuzzle/hooks/after-piece-merge.sh
-#!/bin/bash
-cd "$MP_REPO_ROOT"
-git fetch origin staging:staging
-git checkout staging
-git merge "$MP_MAIN_BRANCH" --ff-only
-git push origin staging
-```
-
 ### Squash-merge detection
 
 GitHub squash-merges aren't visible to git's `branch --merged`. Tell mp the piece is merged by exiting 0 from `is-piece-done.sh`:
@@ -246,15 +292,6 @@ gh pr list --head "$branch" --state merged --json number | grep -q '"number"'
 curl -sS -X POST -H 'Content-Type: application/json' \
   -d "{\"text\":\"PR ready: $MP_PR_URL\"}" "$SLACK_WEBHOOK_URL"
 ```
-
-## Forge support
-
-| Provider | PRs/MRs |
-| --- | --- |
-| GitHub | `pr_provider: github`, uses `gh` |
-| GitLab | `pr_provider: gitlab`, uses `glab mr` |
-
-`mp pr create` pushes the branch and opens a PR/MR via the configured provider; its title defaults to the piece name. Everything beyond that (labels, reviewers, downstream tickets) is hook territory.
 
 ## Troubleshooting
 

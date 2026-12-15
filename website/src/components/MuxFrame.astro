@@ -1,0 +1,112 @@
+---
+export interface Props {
+  mux: 'tmux' | 'herdr';
+  project: string;
+  pieces: string[];
+  active: string;
+  tab: string;
+  lines: string[];
+  picker?: { query: string; target: string };
+}
+const { mux, project, pieces, active, tab, lines, picker } = Astro.props;
+const herdr = mux === 'herdr';
+const name = (piece: string) => 'mp/' + project + (piece ? '/' + piece : '');
+---
+<div class:list={['mux-frame', mux]}>
+  <span class="host">{mux}</span>
+  <div class:list={['screen', { dim: picker }]}>
+    {herdr && (
+      <div class="rail">
+        <span class="caption">spaces</span>
+        {pieces.map(piece => (
+          <div class:list={['space', { active: active === piece }]}>
+            <span>{active === piece ? '●' : '·'}</span>{name(piece)}
+          </div>
+        ))}
+        <div class="new">+ new</div>
+        <span class="caption agents">agents</span>
+      </div>
+    )}
+    <div class="pane">
+      {herdr && <div class="tabs"><b>1 {tab}</b> +</div>}
+      <div class="terminal">
+        {lines.map(line => <div class:list={{command: line.startsWith('$'), success: line.startsWith('✓')}}>{line}</div>)}
+      </div>
+      {!herdr && <div class="status"><span>[{name(active)}]</span><span>1:{tab}*</span></div>}
+    </div>
+  </div>
+  {picker && (
+    <div class="picker">
+      <div class="prompt">piece&gt; {picker.query}<span class="cursor"></span></div>
+      <div class="result">❯ {project}/{picker.target}</div>
+      <div class="help">↵ {herdr ? 'open' : 'switch'} · ^O create · ^D done</div>
+    </div>
+  )}
+</div>
+<style>
+  .mux-frame {
+    position: relative;
+    white-space: normal;
+    font-size: 13px;
+    line-height: 1.55;
+    container-type: inline-size;
+    --accent: var(--mp-green-300);
+    --base: var(--mp-ink-950);
+    --muted: var(--mp-ink-200);
+  }
+  .host { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .herdr {
+    --accent: #89b4fa;
+    --base: #181825;
+    --muted: #a6adc8;
+    color: #cdd6f4;
+  }
+  .screen { display: flex; min-height: 196px; background: var(--base); }
+  .dim { opacity: .46; }
+  .rail {
+    flex: 0 0 39%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #45475a;
+    font-size: 12px;
+  }
+  .caption, .new { color: var(--muted); padding: 5px 9px; }
+  .space { display: flex; gap: 6px; padding: 4px 8px; }
+  .space span, .active { color: var(--accent); }
+  .active { background: #313244; }
+  .new { margin-top: auto; }
+  .agents { border-top: 1px solid #45475a; padding-bottom: 20px; }
+  .pane { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .tabs { background: var(--base); color: var(--muted); }
+  .tabs b { background: var(--accent); color: var(--base); padding: 2px 10px; display: inline-block; }
+  .terminal { padding: 14px 10px; flex: 1; }
+  .terminal > div { white-space: pre-wrap; }
+  .herdr .terminal { background: #1e1e2e; }
+  .herdr .command { color: #a6e3a1; }
+  .status { display: flex; gap: 1em; background: #90d284; padding: 2px 8px; color: #101810; }
+  .picker {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 82%;
+    border: 1px solid var(--accent);
+    padding: 12px;
+    background: var(--base);
+    box-shadow: 0 8px 22px #0009;
+  }
+  .prompt { color: var(--accent); }
+  .cursor { display: inline-block; width: .55em; height: 1em; vertical-align: middle; background: currentColor; }
+  .result { margin: 10px 0; background: #ffffff12; padding: 3px; }
+  .help { font-size: 12px; color: var(--muted); }
+  @container (max-width: 430px) {
+    .herdr .screen { flex-direction: column; }
+    .rail { flex: none; border: 0; }
+    .space { padding-block: 2px; }
+    .new, .agents { display: none; }
+    .tabs { margin-top: 6px; }
+    .picker { width: 94%; padding: 9px; }
+    .status { flex-wrap: wrap; gap: 0 8px; }
+  }
+</style>

@@ -8,7 +8,14 @@ id) is in [docs/commands.md → Plugins](../docs/commands.md#plugins).
 
 | Plugin | Command | What it is |
 | ------ | ------- | ---------- |
-| [desk](desk/README.md) | `mp desk` | A switchboard for delivering messages to and from agents running in separate pieces. |
+| [desk](desk/README.md) | `mp desk` | One agent coordinates active pieces and relays messages between the agents working on them. |
+
+## Planned plugins
+
+Both features are built into the current CLI. Neither plugin is available to enable yet.
+
+- The [Git Forge Plugin](../docs/git-forge.md) (`forge`) will add `mp pr` for GitHub pull requests and GitLab merge requests.
+- The [Machines Plugin](../docs/remote-development.md) (`machines`) covers worktrees on other machines over SSH and the optional [mp-server registry](../docs/server-tracking.md).
 
 Each plugin is a Go `main` package in the root module, at `plugins/<name>/`
 with a `main.go`. `make build` and `make install` pick up every such directory

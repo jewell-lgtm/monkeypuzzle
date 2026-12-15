@@ -1,7 +1,9 @@
-# Self-hosting the Monkeypuzzle server
+# Machines Plugin — self-hosting
 
-The `mp` CLI is free and runs entirely in your terminal. The **server** is the
-global registry of explicitly published pieces across machines and developers.
+The [Machines Plugin](remote-development.md) includes an optional server,
+`mp-server`, for the [piece registry](server-tracking.md). Deploy it to
+see the pieces you publish from different machines in one place.
+Remote work over SSH works without the server.
 Each developer initially sees only their own pieces through the dashboard,
 HTTP API and MCP. PR monitoring is optional and secondary.
 It's source-available under FSL-1.1-MIT —

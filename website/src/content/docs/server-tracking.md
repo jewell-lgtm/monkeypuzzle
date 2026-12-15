@@ -1,10 +1,12 @@
 ---
-title: "The mp-server piece registry"
-order: 11
+title: "Machines Plugin — piece registry"
+order: 10
+section: "Machines Plugin"
+label: "Piece registry"
 ---
 <!-- Generated from docs/server-tracking.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
-mp-server's primary purpose is a durable global registry of pieces from different
-machines and developers. Each developer's account is private initially; sharing,
+The [Machines Plugin](/docs/remote-development/) includes `mp-server`, an optional
+server that keeps a record of the pieces you publish across machines. Each developer's account is private initially; sharing,
 teams, and workspace membership are not implemented. Pieces exist independently
 of a forge, PR, or background monitoring service.
 

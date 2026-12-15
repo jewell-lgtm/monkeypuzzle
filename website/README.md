@@ -6,6 +6,8 @@ component primitives, and the `marketing` UI kit.
 
 ## Develop
 
+Use Node 24 and pnpm 9.
+
 ```bash
 pnpm install
 pnpm dev        # http://localhost:4321
@@ -24,14 +26,24 @@ pages are still fully prerendered. `security.allowedDomains` in
 `astro.config.mjs` must list every host the site serves on, or Astro's CSRF
 origin check rejects all form posts (Astro ≥5.18 behavior).
 
-**Bot gate:** two layers in front of the sink — a honeypot field (`website`;
-filled = fake success, nothing stored) and Cloudflare Turnstile. The widget's
-site key is committed in `src/config.ts` (public by design; currently CF's
-always-pass TEST key — swap in the real one). The secret key comes from the
-`TURNSTILE_SECRET_KEY` env (k8s Secret `monkeypuzzle-website-turnstile`);
-when it's set, verification **fails closed** — missing/rejected tokens and
-Cloudflare outages all surface a visible retryable error. Unset (local dev,
-tests), the gate is off.
+The form stores only the normalized address and signup time. It sends no mail.
+Handle unsubscribe requests at m@mattjewell.co.uk. Pause writes before removing
+the matching record from the mounted file, then resume service. Delete the list
+when it closes. Keep the [privacy notice](src/pages/privacy.astro) current
+when adding a mail provider or changing retention.
+
+Configure a Managed Turnstile widget for `monkeypuzzle.dev` with pre-clearance
+off. The signup endpoint defaults to the public `TURNSTILE_SITE_KEY` for this widget. Override it at runtime to rotate the key. Supply `TURNSTILE_SECRET_KEY` only through the deployment secret.
+Keep local credentials outside the build context in the repository root’s
+ignored `.DONOTCOMMIT/turnstile.env`. Missing or test keys pause signups.
+On focus or submission the form requests the public key from `/api/signup`.
+The server checks for a valid token for the site and the `subscribe` action
+before writing. A filled honeypot returns success without writing.
+
+The container preloads `scripts/page-counts.mjs` to log hourly totals for
+known HTML pages to stdout. Restarting discards the unfinished hour.
+To run the same counter locally after building, use
+`node --import ./scripts/page-counts.mjs dist/server/entry.mjs`.
 
 ```bash
 pnpm test    # vitest — waitlist + turnstile branches

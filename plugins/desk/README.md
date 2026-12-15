@@ -1,9 +1,9 @@
 # desk
 
-A switchboard for delivering messages to and from agents running in separate
-pieces. `mp desk` holds one line per piece mp knows, enough to tell you which
-piece needs you and to take you there, and never a full view of any one piece.
-The work, its context and its decisions stay in the piece, with its agent.
+One agent runs Desk. It owns the workflow across active pieces, delegates
+tasks and passes questions and replies between agents. Each piece reports
+one status line. Its agent keeps the code, logs and working context local
+to that task.
 
 It ships with mp and is off until you switch it on:
 
@@ -23,13 +23,15 @@ It also gives each agent two calls about its own piece: a **work log** it
 appends to, and its **brief**, the prompt or handover it was started with. The
 board shows neither.
 
-It does not rank work, merge, review, or answer for an agent. Agents send
-their news up as status lines. You can ask the desk to deliver a message to an
-agent (`mp agent send`), and to bring back its reply (`mp agent read`). The
-desk passes the message on in your words and hands the reply back as written,
-without taking part in it. Its context keeps the board and nothing from inside
-a piece. For a question about one piece, the desk usually puts you through
-(`mp desk go`) and you ask the agent in its own pane.
+For example, the UI agent can set its status to
+`blocked_on "For payment-timeout: Which field should payment-ui check before enabling Pay?"`.
+The [Desk agent](skills/desk/SKILL.md) sees the request on the board, forwards
+it with `mp agent send`, reads the answer with `mp agent read` and sends it
+back to the UI agent. The agent running Desk handles delivery when it checks
+the board. Setting a status alone does not send a message.
+
+Desk can also relay your words or take you to the agent with `mp desk go`.
+Decisions that need your approval stay with you.
 
 ## Commands
 
@@ -88,6 +90,11 @@ to its brief after a restart or a compacted context. A piece the desk did not
 start has no brief, and the call fails.
 
 ### The board
+
+In a terminal the board groups pieces by topic, with the most urgent group first.
+Use the arrow keys or j/k to inspect a closure, Enter to focus a local piece,
+r to refresh or q to quit. Use `--plain` for the original flat display.
+JSON always keeps the flat urgency order.
 
 Each row joins the stored line with what mp sees live: the piece's agent state
 (`mp agent list --all`), its PR (`mp go`), and the box it lives on. Order:
@@ -178,11 +185,13 @@ The database is per machine. An agent on a box placed with `mp create --remote`
 writes to that box's database, so the laptop's board shows the box's pieces
 (from mp) without their lines.
 
-## Skill
+## Skills
 
-[skills/desk/SKILL.md](skills/desk/SKILL.md) turns a Claude or Codex session
-into the desk. Install it where your agent finds skills, e.g.
-`ln -s ~/monkeypuzzle/plugins/desk/skills/desk ~/.claude/skills/mp-desk`.
+Run `mp desk skill install` in your project or add `--user` to install across
+projects. Both skills ship inside the Desk binary. The [Desk skill](skills/desk/SKILL.md)
+coordinates the pieces. Run [/unstick](skills/unstick/SKILL.md) to answer one
+waiting agent at a time and check which resumed. See the [Desk guide](../../docs/desk.md)
+for closures and a walkthrough.
 
 ## Topics
 

@@ -7,7 +7,7 @@ This document describes how to use the Docker-based development environment for 
 The Docker development environment provides:
 
 - **Ubuntu 24.04** base system
-- **Go 1.24.11** (matching the project's toolchain)
+- **Go 1.26.4** (matching the project's toolchain)
 - **mp CLI** pre-built and available in PATH
 - **git** for version control
 - **tmux**, if you want per-piece multiplexer sessions (optional)

@@ -22,7 +22,7 @@ var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Manage user configuration",
 	Long: `Get and set user-level monkeypuzzle configuration: multiplexer, opener,
-and workflow safety gates. Project-specific choices such as the PR/MR provider
+and workflow safety gates. Project-specific choices such as the Git forge
 are configured by 'mp init'. Run 'mp config set --help' to see every key.`,
 }
 
@@ -42,6 +42,7 @@ Available keys:
   multiplexer            Terminal multiplexer to use (tmux, zellij, cmux, herdr, none)
   done_require_merged    Whether 'mp done' refuses unmerged pieces (true, false; default true)
   merge_require_updated  Whether 'mp merge' refuses when the target is ahead (true, false; default true)
+  handover_path          File relative to the worktree (default .DONOTCOMMIT/HANDOVER.md)
   open_command           Command 'mp open' runs, e.g. 'code {path}' (placeholders: {path} {piece} {project} {branch})`,
 	Args: cobra.ExactArgs(2),
 	RunE: runConfigSet,
@@ -76,7 +77,7 @@ func init() {
 }
 
 // configKeys are every key `mp config get/set` understands.
-var configKeys = []string{"multiplexer", "done_require_merged", "merge_require_updated", "merge_strategy", "open_command"}
+var configKeys = []string{"multiplexer", "done_require_merged", "merge_require_updated", "merge_strategy", "open_command", "handover_path"}
 
 // validMergeStrategies are the user-level merge_strategy values. It is the
 // fallback for projects whose own config declares no `merge.strategy`.
@@ -110,6 +111,8 @@ func runConfigGet(cmd *cobra.Command, args []string) error {
 		if value == "" {
 			value = string(piececmd.MergeLocal)
 		}
+	case "handover_path":
+		value = cfg.HandoverLocation()
 	case "open_command":
 		value = cfg.OpenCommand
 	default:
@@ -161,6 +164,11 @@ func runConfigSet(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		cfg.MergeStrategy = string(s)
+	case "handover_path":
+		if err := config.ValidateHandoverPath(value); err != nil {
+			return err
+		}
+		cfg.HandoverPath = value
 	case "open_command":
 		cfg.OpenCommand = value
 	default:

@@ -49,9 +49,17 @@ const hits = new Map<string, number[]>();
 export function isRateLimited(ip: string, now: number = Date.now()): boolean {
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
   recent.push(now);
-  hits.set(ip, recent);
+  hits.set(ip, recent.slice(-RATE_LIMIT_PER_WINDOW));
   return recent.length > RATE_LIMIT_PER_WINDOW;
 }
+
+// Evict inactive addresses even if the visitor never submits again.
+setInterval(() => {
+  const cutoff = Date.now() - RATE_WINDOW_MS;
+  for (const [ip, recent] of hits) {
+    if (recent[recent.length - 1] <= cutoff) hits.delete(ip);
+  }
+}, RATE_WINDOW_MS).unref();
 
 export function resetRateLimiter(): void {
   hits.clear();

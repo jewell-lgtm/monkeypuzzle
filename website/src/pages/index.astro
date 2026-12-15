@@ -1,23 +1,178 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import Nav from '../components/Nav.astro';
+import Story from '../layouts/Story.astro';
+import Logo from '../components/Logo.astro';
+import { multiplexers } from '../lib/mux-demo';
 import Hero from '../components/Hero.astro';
-import Features from '../components/Features.astro';
-import Steps from '../components/Steps.astro';
+import Chapter from '../components/Chapter.astro';
+import Player from '../components/Player.astro';
 import CtaBand from '../components/CtaBand.astro';
-import Footer from '../components/Footer.astro';
+
+const worktree = (piece: string) => `~/app/.monkeypuzzle/pieces/${piece}`;
 ---
 
-<Layout>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header>
-    <Nav />
-  </header>
-  <main id="main">
+<Story
+  title="Monkeypuzzle — Work on the pieces. Keep sight of the whole."
+  description="Create Git worktrees, switch pieces by name and keep stacked branches in sync from your terminal."
+>
+  <div class="opening">
     <Hero />
-    <Features />
-    <Steps />
-    <CtaBand />
-  </main>
-  <Footer />
-</Layout>
+  </div>
+  <section class="site" id="features" aria-labelledby="meet">
+    <header class="meet-intro">
+      <h2 id="meet">Meet mp<Logo variant="mark" /></h2>
+      <div class="introduction">
+        <p>
+          Switching tasks shouldn’t mean hunting through panes for your half-finished work.
+          Monkeypuzzle organises your work into pieces. Run <code>mp list</code> to see what’s
+          in flight and <code>mp switch</code> to pick up where you left off. If you use tmux
+          or herdr, <code>mp</code> takes you back to the right session or workspace.
+        </p>
+        <p>
+          Each piece has its own Git branch and worktree, so your changes stay in separate
+          working directories. You’ll find them under <code>.monkeypuzzle/pieces/</code> in your
+          repo, whichever agent harness you use. Hooks let you run your own scripts to install
+          dependencies when you create a piece or run tests before you merge it.
+        </p>
+      </div>
+    </header>
+    <Chapter heading="h3" title="Create a piece" id="cut">
+      <p>
+        Run <code>mp init</code> once in your repo. Then give your change a name.
+        <code>mp create --name fix-login</code> creates the branch and checks it out in
+        a new worktree. Your original checkout stays on its current branch.
+      </p>
+      <Player
+        slot="visual"
+        title="mp create / interactive"
+        steps={[
+          '~/app\n$ mp create --name fix-login',
+          '✓ Created piece fix-login from main',
+          { piece: 'fix-login', current: '~/app\n$', destination: worktree('fix-login') + '\n$' },
+        ]}
+      />
+    </Chapter>
+    <Chapter heading="h3" title="Switch without stashing" id="switch">
+      <p>
+        Use <code>mp switch</code> to get back to a piece in the current repo.
+        Working across repos? Run <code>mp go</code> from anywhere and start typing to
+        search every registered project. Press Enter to switch to the selected piece.
+      </p>
+      <p>
+        Your uncommitted changes stay in the worktree you left. With
+        <a href="/docs/integrations/">shell integration</a>, your shell changes directory
+        for you. Without it, <code>mp</code> prints the path.
+      </p>
+      <Player
+        slot="visual"
+        title="mp switch / mp go"
+        steps={[
+          '$ mp switch fix-login\n✓ Switched to fix-login',
+          '$ pwd\n/home/dev/app/.monkeypuzzle/pieces/fix-login',
+          '$ git status --short\n M login.ts',
+          '$ mp go\n❯ app\n  docs',
+          'Search: install\n  docs\n  ❯ update-install-guide',
+          '✓ Switched to update-install-guide in docs',
+        ]}
+      />
+    </Chapter>
+    <Chapter heading="h3" title="Stacked pieces" id="stack">
+      <p>
+        The search UI needs an API that isn't on main yet. Start <code>search-ui</code> on top
+        of <code>search-api</code> with <code>--parent</code>. Each piece gets its own worktree.
+      </p>
+      <p>
+        When the API changes, <code>mp stack sync</code> shows what would change in the UI piece.
+        Add <code>--apply</code> to bring those changes across.
+      </p>
+      <a href="/workflow#stack">How to work with a stack</a>
+      <Player
+        slot="visual"
+        title="mp stack"
+        steps={[
+          '$ mp create --name search-ui --parent search-api',
+          '✓ Created piece search-ui from search-api',
+          '$ mp list\nmain\n└─ search-api\n   └─ search-ui',
+          '$ mp stack sync\nPreview   search-api → search-ui',
+        ]}
+      />
+    </Chapter>
+    <Chapter heading="h3" title="Clean up after a merge" id="merge">
+      <p>
+        Run <code>mp done</code> to remove the finished worktree and its session. If the branch hasn't
+        merged yet, mp refuses by default.
+      </p>
+      <Player
+        slot="visual"
+        title="mp done"
+        steps={['$ mp done fix-login', '✓ Done with piece: fix-login']}
+      />
+    </Chapter>
+    <Chapter heading="h3" title="Works with your multiplexer" id="multiplexer">
+      <p>
+        Each piece gets a tmux session or a herdr workspace. Switch back and your editor
+        and running tests are right where you left them.
+      </p>
+      <a href="/docs/integrations/#multiplexers">Set up your multiplexer</a>
+      <Player
+        slot="visual"
+        title="mp switch"
+        replace
+        modes={multiplexers.map(mux => {
+          const app = { mux, project: 'app', pieces: ['fix-login', 'search-ui'] };
+          return [
+            { ...app, active: 'fix-login', tab: 'zsh', lines: ['$ mp switch search-ui'] },
+            { ...app, active: 'search-ui', tab: 'zsh', lines: ['$ git status --short', ' M search.ts', '$ mp switch fix-login'] },
+            { ...app, active: 'fix-login', tab: 'tests', lines: ['$ npm test -- login', '✓ 16 tests passed'] },
+          ];
+        })}
+      >
+        <select slot="toolbar" data-mode aria-label="Preview multiplexer">
+          <option>tmux</option>
+          <option>herdr</option>
+        </select>
+      </Player>
+    </Chapter>
+    <Chapter heading="h3" title="Same tool, different interfaces" id="interfaces">
+      <p>
+        Try creating <code>fix-login</code> three ways. Run <code>mp create</code> in a terminal
+        to type a prompt or paste a handover. Already know the piece name? Pass it with
+        <code>--name</code> and skip the menu.
+      </p>
+      <p>
+        Scripts and agents can pipe JSON into the same command. They get JSON back,
+        including the worktree path, without having to answer a prompt.
+      </p>
+      <Player
+        slot="visual"
+        title="mp create"
+        modes={[
+          [
+            '$ mp create',
+            '[Prompt]  Handover file  Markdown\n❯ Fix login\ntab change mode • enter create • esc cancel',
+            '✓ Created piece fix-login from main',
+          ],
+          [
+            '$ mp create --name fix-login',
+            '✓ Created piece fix-login from main',
+          ],
+          [
+            `$ echo '{"name":"fix-login"}' | mp create`,
+            JSON.stringify({
+              id: 'J5QU6TEM2JUG',
+              name: 'fix-login',
+              worktree_path: '/app/.monkeypuzzle/pieces/fix-login',
+              session_name: 'mp/app/fix-login',
+            }, null, 2),
+          ],
+        ]}
+      >
+        <select slot="toolbar" data-mode aria-label="Preview mp create interface">
+          <option>TUI</option>
+          <option>Flags</option>
+          <option>JSON</option>
+        </select>
+      </Player>
+    </Chapter>
+  </section>
+  <CtaBand />
+</Story>

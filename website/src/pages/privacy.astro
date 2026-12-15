@@ -1,0 +1,82 @@
+---
+import Story from '../layouts/Story.astro';
+
+const email = 'm@mattjewell.co.uk';
+---
+
+<Story
+  title="Privacy policy | Monkeypuzzle"
+  description="How Monkeypuzzle handles update emails, website analytics and spam checks, and how to unsubscribe or ask about your data."
+>
+  <article class="site privacy">
+    <h1>Privacy policy</h1>
+    <p>Last updated <time datetime="2026-12-15">15 December 2026</time></p>
+    <p>
+      Matt Jewell is responsible for the personal data this website collects.
+      For privacy questions, email <a href={`mailto:${email}`}>{email}</a>.
+      This policy covers the website and the Monkeypuzzle updates list.
+    </p>
+
+    <h2>Email updates</h2>
+    <p>
+      Signing up is optional. You can download and use Monkeypuzzle without joining the list.
+      When you choose “Email me updates”, you consent to receiving news about Monkeypuzzle.
+      I store your email address and the time you signed up on the website’s server.
+      The form converts addresses to lowercase to avoid duplicate signups.
+    </p>
+    <p>
+      I keep your signup record until you unsubscribe or I close the list, whichever comes first.
+      To withdraw consent at any time, <a href={`mailto:${email}?subject=Unsubscribe%20from%20Monkeypuzzle%20updates`}>email me to unsubscribe</a>
+      from the address you signed up with. I’ll remove your record from the list. Withdrawing
+      consent doesn’t affect the use of your data before you withdrew it.
+    </p>
+
+    <h2>Website analytics</h2>
+    <p>
+      My server counts page views and reports hourly totals for each page. The counts exclude
+      IP addresses, query strings and referrers. I don’t use analytics cookies or track you
+      across visits. The counter skips requests with Do Not Track enabled.
+    </p>
+
+    <h2>Spam checks and site delivery</h2>
+    <p>
+      Your browser downloads the site and its fonts from my server. The server receives
+      your IP address to handle requests. To limit signups, the app counts attempts per
+      IP address over one minute and clears inactive addresses from memory within two minutes.
+      Your IP address isn’t saved with your email.
+    </p>
+    <p>
+      When you focus the email field or submit the form, the site loads
+      <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Cloudflare Turnstile</a>
+      to check for spam. Cloudflare receives your IP address and browser signals and may
+      process them outside your country. My server sends Cloudflare the verification token
+      and your IP address to check the result. The check doesn’t include your email address.
+    </p>
+    <p>
+      I rely on legitimate interests to deliver the site, protect the form from abuse and
+      understand which pages are useful.
+    </p>
+
+    <h2>Your choices and rights</h2>
+    <p>
+      Email <a href={`mailto:${email}`}>{email}</a> to ask for a copy of your data, correct
+      or delete it, request a portable copy, restrict its use or object to processing based on
+      legitimate interests. Your rights depend on the law that applies to you. You can also
+      complain to your local data protection authority.
+    </p>
+  </article>
+</Story>
+
+<style>
+  .privacy {
+    max-width: 760px;
+    padding-block: clamp(36px, 6vw, 72px);
+    font-size: clamp(17px, 1.6vw, 19px);
+    line-height: 1.65;
+    color: var(--mp-ink-200);
+  }
+  .privacy h1, .privacy h2 { color: var(--mp-text); }
+  .privacy h1 { font-size: clamp(40px, 5vw, 58px); margin: 0; }
+  .privacy h2 { font-size: clamp(25px, 3vw, 32px); margin: 2em 0 .6em; }
+  .privacy a { color: var(--mp-green-300); }
+</style>
