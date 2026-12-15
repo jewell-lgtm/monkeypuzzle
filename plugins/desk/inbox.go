@@ -91,7 +91,7 @@ func inboxCmd() *cobra.Command {
 			switch cmd.Name() {
 			case "send":
 				const maxBody = 64 << 10
-				var input io.Reader = cmd.InOrStdin()
+				input := cmd.InOrStdin()
 				if len(args) == 1 {
 					input = strings.NewReader(args[0])
 				}
