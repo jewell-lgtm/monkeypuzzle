@@ -21,6 +21,11 @@ copy the notes without starting an agent. Use `mp create --schema` for JSON inpu
 
 ## Working on a Desk piece
 
+For a message addressed to Desk, run `mp desk inbox send "report"` on
+the Desk host or pipe a report on stdin. Keep the queue ID for reference.
+Never type reports into the Desk pane or send it keys. Desk polls and
+acknowledges messages independently of your status line.
+
 When assigned to a Desk, update your own closure from the worktree before
 handing control back. Use `mp desk status set waiting_on_human "exact question"`
 for a decision only the human can make. For an agent dependency use

@@ -172,7 +172,17 @@ fi
 	}
 	e.run(taken.WorktreePath, "desk", "status", "clear")
 
+	e.run(started.WorktreePath, "desk", "--desk", "t", "inbox", "send", "Ready for review")
 	e.run(repo, "abandon", "add-thing", "--force")
+	var reports []report
+	if err := json.Unmarshal([]byte(e.run(repo, "desk", "--desk", "t", "inbox", "poll")), &reports); err != nil || len(reports) != 1 || reports[0].Body != "Ready for review" {
+		t.Fatalf("report lost on piece removal: %v %v", reports, err)
+	}
+	e.run(repo, "desk", "--desk", "t", "inbox", "ack", reports[0].ID)
+	if got := strings.TrimSpace(e.run(repo, "desk", "--desk", "t", "inbox", "poll")); got != "[]" {
+		t.Fatalf("still pending after ack: %s", got)
+	}
+
 	board = boardJSON{}
 	json.Unmarshal([]byte(e.run(repo, "desk", "--desk", "t", "board", "--json")), &board)
 	if len(board.Pieces) != 0 {

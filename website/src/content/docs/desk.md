@@ -38,6 +38,25 @@ In a terminal, `mp desk board` groups pieces by topic. Use the arrow keys to ins
 
 If you already have a piece, use `mp desk start --piece payment-ui --handover ~/handovers/payment-ui.md` in its project. To prepare a worktree without starting an agent, use [mp create with a handover](/docs/workflow/).
 
+## Send a report without interrupting typing
+
+Agents send reports to the local Desk inbox. Run these commands on the
+same machine and desk. Choose a desk with `--desk` if needed.
+
+```sh
+mp desk inbox send "Payment retry checks passed"
+mp desk inbox send < report.txt
+mp desk inbox poll --wait 30s
+mp desk inbox ack <id>
+```
+
+The sender gets a queue ID. The Desk agent polls on each turn and between
+steps. A poll returns up to 20 pending messages, oldest first. Without
+`--wait` it returns immediately. After recording a report, Desk acknowledges
+its ID and the plugin deletes the entire row. Unacknowledged reports survive a restart. No command in this flow
+types into a pane. Use the inbox for messages addressed to Desk and keep
+the status line current for the board.
+
 ## Leave a closure
 
 A closure is the status and one line an agent leaves when it hands control back. It tells Desk who can move the work forward. The agent updates it from the piece's worktree whenever that changes.

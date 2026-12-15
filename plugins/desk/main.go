@@ -32,7 +32,7 @@ Pieces belong to a desk (--desk, $MP_DESK, default_desk in config, else
 
 func main() {
 	rootCmd.PersistentFlags().StringVar(&flagDesk, "desk", "", "Desk id (default: $MP_DESK, then default_desk in config, then \"default\")")
-	rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), briefCmd(), boardCmd(), goCmd(), topicCmd(), skillCmd())
+	rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), inboxCmd(), briefCmd(), boardCmd(), goCmd(), topicCmd(), skillCmd())
 	if err := rootCmd.ExecuteContext(context.Background()); err != nil {
 		os.Exit(1)
 	}
