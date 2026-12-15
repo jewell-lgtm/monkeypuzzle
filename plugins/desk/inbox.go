@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -22,9 +21,9 @@ CREATE TABLE inbox (
  id TEXT NOT NULL UNIQUE,
  sender TEXT NOT NULL,
  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- body TEXT
+ body TEXT NOT NULL
 );
-CREATE INDEX inbox_pending ON inbox(desk,seq) WHERE body IS NOT NULL;`
+CREATE INDEX inbox_pending ON inbox(desk,seq);`
 
 type report struct {
 	ID      string `json:"id"`
@@ -34,7 +33,7 @@ type report struct {
 }
 
 func (s *Store) pending(desk string) ([]report, error) {
-	rows, err := s.db.Query("SELECT id,sender,created,body FROM inbox WHERE desk=? AND body IS NOT NULL ORDER BY seq LIMIT 20", desk)
+	rows, err := s.db.Query("SELECT id,sender,created,body FROM inbox WHERE desk=? ORDER BY seq LIMIT 20", desk)
 	if err != nil {
 		return nil, err
 	}
@@ -50,27 +49,28 @@ func (s *Store) pending(desk string) ([]report, error) {
 	return reports, rows.Err()
 }
 
-// Keep IDs for retrying an ack after a lost response. An invalid batch changes nothing.
-func (s *Store) acknowledge(desk string, ids []string) error {
+// A retry after a lost response returns only IDs removed by this call.
+func (s *Store) acknowledge(desk string, ids []string) ([]string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	removed := []string{}
 	for _, id := range ids {
-		result, err := tx.Exec("UPDATE inbox SET body=NULL WHERE desk=? AND id=?", desk, id)
+		result, err := tx.Exec("DELETE FROM inbox WHERE desk=? AND id=?", desk, id)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		n, err := result.RowsAffected()
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if n == 0 {
-			return fmt.Errorf("unknown message %q on desk %s", id, desk)
+		if n > 0 {
+			removed = append(removed, id)
 		}
 	}
-	return tx.Commit()
+	return removed, tx.Commit()
 }
 
 func inboxCmd() *cobra.Command {
@@ -118,10 +118,11 @@ func inboxCmd() *cobra.Command {
 				}
 				return out.Encode(map[string]string{"queued": id})
 			case "ack":
-				if err := s.acknowledge(desk, args); err != nil {
+				removed, err := s.acknowledge(desk, args)
+				if err != nil {
 					return err
 				}
-				return out.Encode(map[string][]string{"acknowledged": args})
+				return out.Encode(map[string][]string{"acknowledged": removed})
 			default:
 				deadline := time.Now().Add(wait)
 				for {
@@ -146,7 +147,7 @@ func inboxCmd() *cobra.Command {
 	send.Flags().StringVar(&sender, "from", "", "Sender label (defaults to current pane and directory)")
 	poll := &cobra.Command{Use: "poll", Short: "Read the oldest 20 pending reports without consuming them", Args: cobra.NoArgs, RunE: run}
 	poll.Flags().DurationVar(&wait, "wait", 0, "Wait up to this duration for a report (e.g. 30s)")
-	ack := &cobra.Command{Use: "ack <id>...", Short: "Acknowledge specific reports and discard their bodies", Args: cobra.MinimumNArgs(1), RunE: run}
+	ack := &cobra.Command{Use: "ack <id>...", Short: "Delete selected reports and return the IDs removed", Args: cobra.MinimumNArgs(1), RunE: run}
 	root.AddCommand(send, poll, ack)
 	return root
 }

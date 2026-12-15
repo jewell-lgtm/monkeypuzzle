@@ -22,7 +22,7 @@ On startup, at each desk turn and between steps, run `mp desk inbox poll`.
 While monitoring, use `mp desk inbox poll --wait 30s` and repeat. Record
 each report or its follow-up before running `mp desk inbox ack <id>...`
 for those IDs only. Check IDs before repeating work after a restart.
-Leave unhandled reports pending.
+Ack deletes the full row. Leave unhandled reports pending.
 
 ## Closures
 

@@ -45,18 +45,38 @@ func TestInbox(t *testing.T) {
 	}
 	id := first[0].ID
 	must("alpha", "", "send", "second")
-	if _, err := run("beta", "", "ack", id); err == nil || len(poll("beta")) != 0 {
-		t.Fatal("cross-desk access")
+	ack := func(desk string, ids ...string) []string {
+		t.Helper()
+		var result struct {
+			Acknowledged []string `json:"acknowledged"`
+		}
+		if err := json.Unmarshal([]byte(must(desk, "", append([]string{"ack"}, ids...)...)), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result.Acknowledged
 	}
-	if _, err := run("alpha", "", "ack", id, "unknown"); err == nil {
-		t.Fatal("accepted unknown ID")
+	if len(ack("beta", id)) != 0 || len(poll("beta")) != 0 {
+		t.Fatal("cross-desk access")
 	}
 	rows := poll("alpha")
 	if len(rows) != 2 || rows[0] != first[0] || rows[1].Body != "second" {
 		t.Fatal(rows)
 	}
-	must("alpha", "", "ack", id)
-	must("alpha", "", "ack", id)
+	if got := ack("alpha", id, "unknown"); len(got) != 1 || got[0] != id {
+		t.Fatal(got)
+	}
+	if got := ack("alpha", id); len(got) != 0 {
+		t.Fatal(got)
+	}
+	store, err := openDefaultStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	var count int
+	if err := store.db.QueryRow("SELECT count(*) FROM inbox WHERE id=?", id).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("acknowledged row remains: %d (%v)", count, err)
+	}
 	if got := poll("alpha"); len(got) != 1 || got[0] != rows[1] {
 		t.Fatal(got)
 	}

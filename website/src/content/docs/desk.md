@@ -45,6 +45,7 @@ same machine and desk. Choose a desk with `--desk` if needed.
 
 ```sh
 mp desk inbox send "Payment retry checks passed"
+mp desk inbox send < report.txt
 mp desk inbox poll --wait 30s
 mp desk inbox ack <id>
 ```
@@ -52,7 +53,7 @@ mp desk inbox ack <id>
 The sender gets a queue ID. The Desk agent polls on each turn and between
 steps. A poll returns up to 20 pending messages, oldest first. Without
 `--wait` it returns immediately. After recording a report, Desk acknowledges
-its ID. Unacknowledged reports survive a restart. No command in this flow
+its ID and the plugin deletes the entire row. Unacknowledged reports survive a restart. No command in this flow
 types into a pane. Use the inbox for messages addressed to Desk and keep
 the status line current for the board.
 

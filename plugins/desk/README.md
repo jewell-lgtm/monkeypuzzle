@@ -51,8 +51,9 @@ The plugin stores messages in its local SQLite database, scoped by
 Commands print JSON. Send accepts up to 64 KiB of UTF-8 and an optional
 `--from` label. Poll returns up to 20 unacknowledged reports in insertion
 order or an empty array on timeout. One desk consumer owns processing.
-Polling never reserves a message. Repeated acknowledgements succeed, an
-unknown ID rejects the entire batch, and ack clears the stored message text.
+Polling never reserves a message. Ack deletes each matching row, including
+the sender and message ID. It returns only the IDs removed on this desk.
+Unknown and already acknowledged IDs are harmless to retry.
 
 ## Commands
 
