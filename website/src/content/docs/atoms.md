@@ -1,11 +1,13 @@
 ---
 title: "Atoms and workflows"
-order: 1
+order: 2
+section: "Guides"
+label: "Core concepts"
 ---
 <!-- Generated from docs/atoms.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
 mp has a small set of nouns. These are its **atoms**: independently
 addressable objects with a clear owner and lifecycle. Commands such as
-`mp create`, `mp switch`, and `mp pr create` are workflows that stitch several
+`mp create`, `mp switch`, and `mp done` are workflows that stitch several
 atoms together.
 
 mp is not a second Git porcelain and it is not a terminal multiplexer. Git refs,
@@ -22,7 +24,6 @@ plural spellings are equivalent where the plural reads naturally:
 | **worktree** | The local storage occupied by an mp piece checkout | `mp worktree` / `mp worktrees` |
 | **piece** | A worktree and mp-owned lifecycle envelope for a unit of work | `mp piece` / `mp pieces` |
 | **stack** | Ordered base→head relationships between branches | `mp stack` / `mp stacks` |
-| **PR** | Forge state attached to a branch | `mp pr` / `mp prs` |
 | **agent** | A live agent process reported from a piece | `mp agent` / `mp agents` |
 | **history event** | An immutable record of a completed mp transition | `mp history` / `mp events` |
 | **skill** | An agent skill document mp ships for this CLI | `mp skill` / `mp skills` |
@@ -155,7 +156,7 @@ levels of stack topology:
 
 1. **Inside one piece**, `mp stack append` creates another branch in the same
    worktree and records it after the current tip. The worktree checks out the
-   new tip; `mp pr create` uses the recorded base for that branch.
+   new tip and retains the previous branch as its base.
 2. **Between pieces**, every piece records a parent piece (or trunk). This forms
    a forest rooted at trunk. `mp piece create --parent`, `mp stack prepend`, and
    `mp stack set-parent` edit that lineage.
@@ -178,8 +179,8 @@ mp stack undo                     # restore the pre-sync branch snapshot
 
 ## PR
 
-A PR atom is the forge association recorded on an mp-managed branch layer.
-Listing this atom is deliberately local and predictable: it does not sweep in
+The [Git Forge Plugin](/docs/git-forge/) adds `mp pr` for GitHub pull requests and GitLab merge requests.
+Listing recorded PRs is deliberately local and predictable: it does not sweep in
 unrelated pull requests from the repository or require a live forge call.
 
 ```bash
@@ -190,8 +191,7 @@ mp pr create                       # create on the forge and record the result
 mp pr ready
 ```
 
-Live forge reconciliation belongs to stack workflows, which can combine the
-recorded association with remote state.
+The current stack commands can compare recorded associations with remote state. The parent relationship exists independently of any PR.
 
 ## Skill
 

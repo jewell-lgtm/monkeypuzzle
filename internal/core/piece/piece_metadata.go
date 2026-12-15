@@ -93,6 +93,8 @@ func LiveAgents(agents map[string]AgentRecord) map[string]AgentRecord {
 
 // PieceMetadata stores parent-child relationship metadata for a piece
 type PieceMetadata struct {
+	// Worktree-relative so a moved piece keeps its brief.
+	HandoverPath string `json:"handover_path,omitempty"`
 	// ID identifies this piece for as long as it exists. A piece's name,
 	// branch, and worktree path can all change; this cannot, so it is the only
 	// thing an external system should record to refer back to a piece. mp

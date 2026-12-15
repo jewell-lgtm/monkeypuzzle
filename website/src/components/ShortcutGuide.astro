@@ -1,0 +1,33 @@
+---
+interface Props { host: 'tmux' | 'herdr' }
+const { host } = Astro.props;
+const bindings = [['m', 'open'], ['a', 'create'], ['u', 'blocked']]
+  .map(([key, action]) => `[[keys.command]]
+key = "prefix+${key}"
+type = "plugin_action"
+command = "monkeypuzzle.${action}"`).join('\n\n');
+---
+<p>The plugin leaves your keys alone by default. You can always run <code>mp switch</code>.</p>
+<details>
+  <summary>Show recommended shortcuts</summary>
+  {host === 'tmux' ? (
+    <>
+      <p>Press your prefix, then <kbd>P</kbd> for Pieces. Use <kbd>p</kbd> for the picker,
+        <kbd>c</kbd> to create or <kbd>m</kbd> for the full menu.</p>
+      <p>Add this before the plugin loads in <code>~/.config/tmux/tmux.conf</code>.</p>
+      <pre>set -g @monkeypuzzle-key 'P'</pre>
+      <p>Reload with <code>tmux source-file ~/.config/tmux/tmux.conf</code>.
+        If you use another config file, edit and reload that one.</p>
+      <p>From the Monkeypuzzle checkout, run <code>bash apps/tmux/monkeypuzzle.tmux --bindings</code> to print the full list.</p>
+    </>
+  ) : (
+    <>
+      <p>After your prefix, press <kbd>m</kbd> for Monkeypuzzle’s picker,
+        <kbd>a</kbd> to add a piece or <kbd>u</kbd> to find an agent waiting for you to unblock it.</p>
+      <p>Run <code>herdr plugin action invoke bindings --plugin monkeypuzzle</code> to see these
+        shortcuts in herdr. Copy the ones you want into <code>~/.config/herdr/config.toml</code>.</p>
+      <pre>{bindings}</pre>
+      <p>Run <code>herdr config check</code>, then <code>herdr server reload-config</code>.</p>
+    </>
+  )}
+</details>

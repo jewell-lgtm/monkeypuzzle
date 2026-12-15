@@ -1,0 +1,176 @@
+---
+import Story from '../../layouts/Story.astro';
+import Chapter from '../../components/Chapter.astro';
+import Player from '../../components/Player.astro';
+import DeskRelay from '../../components/DeskRelay.astro';
+import DeskBoard from '../../components/DeskBoard.astro';
+import { GITHUB_URL } from '../../config';
+const guide = GITHUB_URL + '/tree/main/plugins/desk';
+const questions = [
+  [
+    "What's left before we can ship checkout?",
+    'The checkout screen needs the API to report when a payment is pending.',
+  ],
+  [
+    'Which tasks can we start in parallel?',
+    'The basket merge and callback retry touch separate paths. Start both. The checkout screen needs the new payment status.',
+  ],
+  ['Is anything waiting on me?', 'Yes. The basket agent asks whether to keep guest items after login.'],
+];
+---
+
+<Story
+  plugin="Desk"
+  title="Desk for Monkeypuzzle — Coordinate agents across pieces"
+  description="Put one agent in charge of the workflow. Desk tracks active pieces and relays messages between the agents working on them."
+>
+  <div class="site desk">
+    <div class="intro">
+      <h1>One agent runs <em>Desk.</em></h1>
+      <p>
+        Give that agent the workflow. It delegates tasks, keeps tabs on your active pieces
+        and passes messages between agents. Each piece reports back in one line, so Desk
+        can follow the work without taking on every agent’s context.
+      </p>
+    </div>
+    <Chapter title="Let the agents ask each other" id="relay">
+      <p>
+        The agent working on the Pay button needs to know how the API reports a pending payment.
+        It asks through Desk. The API agent sends the answer back the same way.
+      </p>
+      <p>
+        The UI agent gets the field name it needs. The API agent keeps its test output,
+        debugging notes and the rest of its session in its own piece.
+      </p>
+      <div slot="visual"><DeskRelay /></div>
+    </Chapter>
+    <Chapter title="Delegate a task" id="delegate">
+      <p>
+        Give Desk a prompt or a handover. It starts an agent in the piece’s worktree
+        while you stay in the same conversation. You can also give Desk a piece
+        you’ve already started with <code>--piece</code>.
+      </p>
+      <Player
+        slot="visual"
+        title="Desk / start"
+        steps={[
+          'You → Desk\n  Give the checkout UI handover to a new agent.',
+          '$ mp desk start --handover ~/handovers/payment-ui.md',
+          '● payment-ui   Checking when to disable Pay',
+        ]}
+      />
+    </Chapter>
+    <section class="questions" id="topic">
+      <h2>Follow work across repos</h2>
+      <p>
+        Each agent updates its line when it starts a task, gets stuck or needs a decision.
+        Desk groups related pieces into topics, so the checkout work in the web and API repos
+        stays together. Select a piece to see its latest update.
+      </p>
+    </section>
+    <DeskBoard />
+    <p class="note">
+      Run <code>mp desk board</code> to see which pieces need you first.
+      <a href="#install-desk">Set up Desk ↓</a>
+    </p>
+    <Chapter title="What did the last session try?" id="logs">
+      <p>
+        The board shows the last status each agent wrote. Open the piece to see how it got there. A fresh
+        session can read the original brief and the log of what the previous session tried.
+      </p>
+      <Player
+        slot="visual"
+        title="board → preserve-basket"
+        steps={[
+          '● payment-timeout   tracing retries\n● preserve-basket   testing login\n● update-profile    adding validation',
+          '◆ inside preserve-basket\n$ mp desk brief\n  ~/handovers/preserve-basket.md',
+          '$ mp desk log show\n  09:41  Reproduced on guest login\n  09:52  Session reset drops line items',
+        ]}
+      />
+    </Chapter>
+    <Chapter title="Which terminal just beeped?" id="attention">
+      <p>
+        When an agent needs a decision, it ends its turn with a <code>waiting_on_human</code>
+        closure. That gives Desk the exact question to ask you.
+      </p>
+      <p>
+        Type <code>/unstick</code> in your Desk session. Answer one agent at a time,
+        skip a question or open the piece to take a closer look. Desk checks which agents
+        got moving again.
+      </p>
+      <a href="/docs/desk/#leave-a-closure">See how closures work</a>
+      <Player
+        slot="visual"
+        title="Desk / unstick"
+        replace
+        steps={[
+          '❯ /unstick\n1/2  preserve-basket\n  Keep guest items when someone signs in?',
+          'You → preserve-basket\n  Yes, merge them and keep quantities.',
+          '● preserve-basket   working\n  Testing the basket merge',
+          '2/2  profile-form\n  Should email changes require confirmation?',
+        ]}
+      />
+    </Chapter>
+    <Chapter title="Ask about checkout across both repos">
+      <p>
+        Run <code>mp desk topic ask checkout "What's left?"</code>. Desk sends your configured model the
+        brief, each piece's status, recent log entries and any available PR details. Try a question to see an
+        example answer.
+      </p>
+      <div slot="visual">
+        {questions.map(([q, a]) => (
+          <details name="question">
+            <summary>❯ {q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </div>
+    </Chapter>
+    <Chapter title="What survives cleanup?">
+      <p>
+        The test sends two callbacks. One charge shows up. Before you clean up, save the commit IDs and any
+        decisions you want to keep. Desk remembers which pieces belonged to the topic, but drops a
+        piece's built-in log when it leaves the board.
+      </p>
+      <p>
+        Check the topic with <code>mp desk topic show checkout</code> and finish
+        each merged piece with <code>mp done</code>.
+      </p>
+      <Player
+        slot="visual"
+        title="Desk / completion"
+        replace
+        steps={[
+          '◆ Checkout  ·  3 merged\n◆ Account settings  ·  2 active',
+          '✓ Checkout complete\n  Keep guest items\n  Reuse payment ID\n  Disable Pay while pending',
+          '◆ Account settings  ·  2 active\n▶ profile-form      needs you\n● update-profile    working',
+        ]}
+      />
+    </Chapter>
+    <section class="questions" id="install-desk">
+      <h2>Set up Desk</h2>
+      <p>
+        <a href="/docs/getting-started/">Install Monkeypuzzle</a> with its bundled Desk plugin. Inside an
+        initialized project, run
+      </p>
+      <pre>mp plugin enable desk
+mp desk skill install</pre>
+      <p>
+        Load the <a href="/docs/desk/">mp-desk skill</a> in the session you want to
+        coordinate the work. Give that agent your first task.
+      </p>
+      <p>
+        To launch agents in their own sessions, run inside tmux or herdr with the matching
+        <a href="/docs/integrations/">multiplexer setting</a>. Choose the agent or launcher
+        in <code>plugins/desk/config.json</code> under mp’s config directory.
+      </p>
+      <p>
+        Install and enable Desk on each source machine. Topic questions and refreshes send project
+        evidence to your configured <code>topic_model</code> endpoint. Choose one suitable for your code
+        and logs.
+      </p>
+      <a href={guide + '#topics'}>Configure topics</a> ·{' '}
+      <a href={guide + '#desks-and-config'}>Launchers and config paths</a>
+    </section>
+  </div>
+</Story>

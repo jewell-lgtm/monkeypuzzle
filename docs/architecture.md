@@ -2,7 +2,17 @@
 
 Monkeypuzzle uses clean architecture with dependency injection for testability.
 
-## Global piece registry
+## Plugins
+
+Local worktrees, stack relationships and local merges belong to core.
+The [Git Forge Plugin](git-forge.md) adds `mp pr` and handles reviews
+and merges on GitHub and GitLab. The [Machines Plugin](remote-development.md)
+manages pieces on other machines over SSH.
+
+### Machines Plugin server
+
+The optional `mp-server` component of Machines hosts the [piece registry](server-tracking.md).
+SSH placement and the registry can be used independently.
 
 The CLI owns local worktrees and operates independently. Its explicit
 `mp tracking` commands publish stable machine/project/piece identities and
@@ -61,7 +71,7 @@ Everything mp keeps for a repo lives under its monkeypuzzle directory
 
 | Path | What |
 | --- | --- |
-| `monkeypuzzle.json` | project config (name, PR provider, multiplexer, …) |
+| `monkeypuzzle.json` | project config (name, Git forge, multiplexer, …) |
 | `pieces/<name>/` | one git worktree per local piece — **every** directory here is treated as a worktree |
 | `hooks/` | lifecycle hook scripts |
 | `placements.json` | links to pieces placed on a box with `mp create --remote` — `{ "<piece>": {box, remote_path, remote_project, pending, cached} }`; read by `ListPieces` so placed pieces appear alongside local ones (with `host`/`state`), never as worktrees |

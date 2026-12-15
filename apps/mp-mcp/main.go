@@ -156,7 +156,7 @@ func (s *Server) handleToolsList(req *Request) *Response {
 				Type: "object",
 				Properties: map[string]Property{
 					"name":        {Type: "string", Description: "Project name"},
-					"pr_provider": {Type: "string", Description: "PR provider (default: github)"},
+					"pr_provider": {Type: "string", Description: "Git forge (default: github)"},
 					"cwd":         {Type: "string", Description: "Working directory"},
 				},
 			},

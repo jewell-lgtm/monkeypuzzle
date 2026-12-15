@@ -114,6 +114,14 @@ func (h *Handler) Install(root string, in Input) (Result, error) {
 		return Result{}, err
 	}
 
+	return h.InstallDocument(root, target, in.User)
+}
+
+// InstallDocument uses the same locations and link handling for plugin-owned skills.
+func (h *Handler) InstallDocument(root string, target Skill, user bool) (Result, error) {
+	if !filepath.IsLocal(target.Name) || filepath.Base(target.Name) != target.Name || target.Name == "." || len(target.Body) == 0 {
+		return Result{}, fmt.Errorf("invalid skill document %q", target.Name)
+	}
 	skillDir := filepath.Join(root, AgentsDir, target.Name)
 	skillPath := filepath.Join(skillDir, SkillFile)
 
@@ -147,7 +155,7 @@ func (h *Handler) Install(root string, in Input) (Result, error) {
 	}
 
 	scope := ScopeProject
-	if in.User {
+	if user {
 		scope = ScopeUser
 	}
 	result := Result{

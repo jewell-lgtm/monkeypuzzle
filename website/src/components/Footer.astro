@@ -7,12 +7,12 @@ import { GITHUB_URL, DOCS_URL } from '../config';
   <footer class="footer">
     <div>
       <Logo size={20} />
-      <p class="footer__copy">© 2026 Monkeypuzzle · made for people who live in the shell</p>
+      <p class="footer__copy">© 2026 Monkeypuzzle</p>
     </div>
     <div class="footer__cols">
       <div class="footer__col">
         <h2 class="h">Product</h2>
-        <a href="/#features">Features</a>
+        <a href="/plugins">Plugins</a>
         <a href={`${GITHUB_URL}/releases`}>Download</a>
         <a href={`${GITHUB_URL}/releases`}>Changelog</a>
       </div>
@@ -20,14 +20,15 @@ import { GITHUB_URL, DOCS_URL } from '../config';
         <h2 class="h">Develop</h2>
         <a href={DOCS_URL}>Docs</a>
         <a href="/docs/commands/">CLI reference</a>
-        <a href="/docs/self-hosting/">Self-host</a>
+        <a href="/docs/self-hosting/">Self-host Machines</a>
         <a href={GITHUB_URL}>GitHub</a>
       </div>
       <div class="footer__col">
         <h2 class="h">Company</h2>
         <a href={`${GITHUB_URL}/blob/main/README.md`}>About</a>
         <a href={`${GITHUB_URL}/issues`}>Issues</a>
-        <a href={`${GITHUB_URL}/discussions`}>Contact</a>
+        <a href="mailto:m@mattjewell.co.uk">Contact</a>
+        <a href="/privacy">Privacy policy</a>
       </div>
     </div>
   </footer>

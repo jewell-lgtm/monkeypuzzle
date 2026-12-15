@@ -45,6 +45,9 @@ var pieceCreateCmd = &cobra.Command{
 session when you run mp interactively inside one. Otherwise the worktree path is
 the hand-off — printed on stdout for a human, in the JSON for an agent.
 
+Use --handover notes.md to copy a brief into the new worktree, or pipe Markdown
+to --handover -. Override the filename or first heading with --name.
+
 The worktree goes inside the repo, at <repo>/.monkeypuzzle/pieces/<name> (or
 under the directory chosen with ` + "`mp init --dir`" + `), which mp init gitignores.`,
 	Args: cobra.NoArgs,
@@ -166,6 +169,7 @@ var flagPieceAdoptName string
 var flagPieceAdoptParent string
 var flagPieceAdoptSchema bool
 var flagPiecePrompt string
+var flagPieceHandover string
 var flagPieceRemote string
 var flagPieceListFlat bool
 var flagPieceListAll bool
@@ -180,6 +184,7 @@ var flagPieceListJSON bool
 
 func init() {
 	pieceCreateCmd.Flags().StringVar(&flagPieceName, "name", "", "Optional piece name (default: auto-generated)")
+	pieceCreateCmd.Flags().StringVar(&flagPieceHandover, "handover", "", "Copy a handover file into the new piece (- reads Markdown from stdin)")
 	pieceCreateCmd.Flags().StringVar(&flagPiecePrompt, "prompt", "", "Create piece from prompt (e.g., \"add dark mode\")")
 	pieceCreateCmd.Flags().StringVarP(&flagParent, "parent", "p", "", "Parent piece name to branch from (default: main)")
 	pieceCreateCmd.Flags().BoolVar(&flagSkipSwitch, "skip-switch", false, "Don't switch to the new piece after creation")
@@ -581,6 +586,9 @@ func runPieceStatus(cmd *cobra.Command, args []string) error {
 		// what `cd` needs when no multiplexer session holds the piece.
 		fmt.Fprintf(os.Stderr, "Worktree: %s\n\n", status.WorktreePath)
 
+		if status.HandoverPath != "" {
+			fmt.Fprintf(os.Stderr, "Handover: %s\n", status.HandoverPath)
+		}
 		// Display parent
 		if status.Parent != "" && status.Parent != "main" {
 			fmt.Fprintf(os.Stderr, "Parent: %s\n", status.Parent)
@@ -658,8 +666,12 @@ func runPieceCreate(cmd *cobra.Command, args []string) error {
 		adapters.SetupCLILoading(os.Stderr),
 	)
 
-	handler := newPieceHandler(deps)
+	mux := chooseMultiplexer(deps.Exec)
+	handler := piececmd.NewHandlerWithMultiplexer(deps, mux)
 
+	if cmd.Flags().Changed("handover") && flagPieceHandover == "" {
+		return fmt.Errorf("--handover requires a file or -")
+	}
 	// Get validated input from flags/stdin/TUI
 	input, err := getPieceCreateInput(deps, wd)
 	if err != nil {
@@ -675,6 +687,12 @@ func runPieceCreate(cmd *cobra.Command, args []string) error {
 		OverwriteSession: input.OverwriteSession,
 	}
 
+	if input.Handover == "-" {
+		if !cmd.Flags().Changed("handover") {
+			return fmt.Errorf("use --handover - to pipe Markdown instead of JSON")
+		}
+		opts.HandoverReader = cmd.InOrStdin()
+	}
 	// Unified handler routes based on input
 	info, err := handler.CreatePieceWithInput(ctx, input, opts)
 	if err != nil {
@@ -692,13 +710,27 @@ func runPieceCreate(cmd *cobra.Command, args []string) error {
 		fmt.Println(string(jsonData))
 	}
 
-	// Switch to the new piece (unless skip_switch is set)
+	// Detached callers keep the JSON contract and mux plugins own their UI.
+	if !input.SkipSwitch && !jsonMode && adapters.IsNoopMultiplexer(mux) {
+		choice, ok, err := chooser.Run("Switch to "+info.Name+"?", nil, []chooser.Option{
+			{Label: "Stay here", Value: "stay"},
+			{Label: "Switch to " + info.Name, Value: "switch"},
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Could not open switch prompt. To enter the piece, run cd %s\n", shellQuote(info.WorktreePath))
+		}
+		input.SkipSwitch = err != nil || !ok || choice != "switch"
+		if !input.SkipSwitch && os.Getenv(EnvCwdFile) == "" {
+			fmt.Printf("cd %s\n", shellQuote(info.WorktreePath))
+			input.SkipSwitch = true
+		}
+	}
 	if !input.SkipSwitch {
 		handOffSwitch(handler.SwitchPiece(ctx, info.Name))(info.WorktreePath, jsonMode)
 	}
 	maybeOpenAfter(ctx, info.WorktreePath)
 
-	cli.Hint("mp pr create --draft")
+	cli.Hint("mp list")
 	return nil
 }
 
@@ -707,11 +739,12 @@ func getPieceCreateInput(deps core.Deps, workDir string) (piececmd.NewPieceInput
 	var err error
 
 	// Mode 1: Flags provided
-	if flagPieceName != "" || flagPiecePrompt != "" {
+	if flagPieceName != "" || flagPiecePrompt != "" || flagPieceHandover != "" {
 		input = piececmd.NewPieceInput{
-			Name:   flagPieceName,
-			Prompt: flagPiecePrompt,
-			Parent: flagParent,
+			Name:     flagPieceName,
+			Prompt:   flagPiecePrompt,
+			Handover: flagPieceHandover,
+			Parent:   flagParent,
 		}
 	} else if cli.HasStdinData() {
 		// Mode 2: Stdin JSON
@@ -755,7 +788,7 @@ func getPieceCreateInput(deps core.Deps, workDir string) (piececmd.NewPieceInput
 	return input, nil
 }
 
-// runPieceCreateTUI prompts for a free-form description.
+// runPieceCreateTUI accepts a prompt, a handover file or multiline Markdown.
 func runPieceCreateTUI(deps core.Deps, workDir string) (piececmd.NewPieceInput, error) {
 	return runPromptInputTUI()
 }
@@ -772,9 +805,14 @@ func runPromptInputTUI() (piececmd.NewPieceInput, error) {
 		return piececmd.NewPieceInput{}, fmt.Errorf("cancelled")
 	}
 
-	return piececmd.NewPieceInput{
-		Prompt: model.Value,
-	}, nil
+	switch model.Mode {
+	case promptinput.File:
+		return piececmd.NewPieceInput{Handover: model.Value}, nil
+	case promptinput.Markdown:
+		return piececmd.NewPieceInput{HandoverMarkdown: model.Value}, nil
+	default:
+		return piececmd.NewPieceInput{Prompt: model.Value}, nil
+	}
 }
 
 func runPieceUpdate(cmd *cobra.Command, args []string) error {

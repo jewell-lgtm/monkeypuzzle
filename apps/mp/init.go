@@ -37,7 +37,7 @@ var initCmd = &cobra.Command{
 
 Re-running ` + "`mp init`" + ` in an already-configured repo is idempotent: it refreshes
 .monkeypuzzle/.gitignore and the Claude skill but leaves monkeypuzzle.json
-alone. ` + "`mp reinit`" + ` is an alias for the same operation. To reconfigure providers,
+alone. ` + "`mp reinit`" + ` is an alias for the same operation. To change the Git forge,
 pass flags / stdin JSON / --yes — explicit input signals an overwrite.
 
 Modes:
@@ -71,7 +71,7 @@ func init() {
 	// reinit shares init's flags so behaviour stays identical.
 	reinitCmd.Flags().AddFlagSet(initCmd.Flags())
 	initCmd.Flags().StringVar(&flagName, "name", "", "Project name")
-	initCmd.Flags().StringVar(&flagPRProvider, "pr-provider", "", "PR/MR provider (github, gitlab)")
+	initCmd.Flags().StringVar(&flagPRProvider, "pr-provider", "", "Git forge (github, gitlab)")
 	initCmd.Flags().StringVar(&flagInitDir, "dir", "", "Directory (relative to the repo root) for monkeypuzzle state (default .monkeypuzzle); the mapping is recorded in ~/.config/monkeypuzzle/project-dirs.json")
 	initCmd.Flags().BoolVarP(&flagYes, "yes", "y", false, "Overwrite existing config without prompting")
 	initCmd.Flags().BoolVar(&flagSchema, "schema", false, "Print an example input document and exit")

@@ -12,8 +12,7 @@ export const server = {
   // Bot gate, two layers, checked before anything touches the sink:
   //  1. Honeypot — a hidden "website" field humans never see. Filled = bot;
   //     respond with a fake success and write NOTHING (don't tip the bot off).
-  //  2. Cloudflare Turnstile — token verified server-side; fails CLOSED when
-  //     TURNSTILE_SECRET_KEY is configured (see src/lib/turnstile.ts).
+  //  2. Cloudflare Turnstile — require a valid, single-use signup token before writing.
   subscribe: defineAction({
     accept: 'form',
     input: z.object({
@@ -36,11 +35,11 @@ export const server = {
         return { ok: true, code: 'added' as const, message: "You're in — we'll email you when things ship." };
       }
       const gate = await verifyTurnstile(input['cf-turnstile-response'], ip);
-      if (!gate.ok) {
+      if (!gate) {
         return {
           ok: false,
           code: 'bot_check' as const,
-          message: "Couldn't confirm you're human — give it a second and try again.",
+          message: "We couldn't verify your submission. Please try again.",
         };
       }
       return subscribe(input.email, ip);

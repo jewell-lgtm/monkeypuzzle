@@ -1,0 +1,257 @@
+---
+import ShortcutGuide from './ShortcutGuide.astro';
+import Chapter from './Chapter.astro';
+import Player from './Player.astro';
+import Environment from './Environment.astro';
+import { multiplexers, switchDemo } from '../lib/mux-demo';
+const setup = [
+  [
+    '$ mp config set multiplexer none',
+    '$ eval "$(mp shell-init zsh)"',
+    '✓ zsh follows create, switch and done',
+  ],
+  [
+    '$ mp config set multiplexer tmux',
+    '# Optional tmux picker · add to ~/.config/tmux/tmux.conf\nrun-shell ~/code/monkeypuzzle/apps/tmux/monkeypuzzle.tmux\n$ tmux source-file ~/.config/tmux/tmux.conf',
+  ],
+  [
+    '$ mp config set multiplexer herdr',
+    '# Optional picker\n$ herdr plugin install jewell-lgtm/monkeypuzzle/apps/herdr',
+  ],
+];
+const createPayment = [
+  '$ git branch --show-current\nmain',
+  '$ mp create --name payment-timeout',
+  '✓ Created piece payment-timeout from main',
+];
+const jump = '$ mp switch payment-timeout';
+const back = '$ mp switch preserve-basket';
+---
+
+<Environment />
+<Chapter title="Where do you work?">
+  <p>
+    Configure <code>mp</code> once on this machine. Run <code>mp init</code> in each repo
+    you want to work in.
+  </p>
+  <p data-setup="none">
+    Add <a href="/docs/integrations/#follow-mp-into-the-worktree-mp-shell-init">shell integration</a>
+    to your startup file so your shell follows you into each worktree.
+  </p>
+  <div data-setup="tmux" hidden>
+    <p>
+      The <a href="/plugins#tmux">optional mp plugin for tmux</a> gives us pickers and fewer
+      commands to remember. Point <code>run-shell</code> at your Monkeypuzzle checkout.
+    </p>
+    <ShortcutGuide host="tmux" />
+  </div>
+  <div data-setup="herdr" hidden>
+    <p>
+      The <a href="/plugins#herdr">optional mp plugin for herdr</a> gives us pickers and fewer
+      commands to remember.
+    </p>
+    <ShortcutGuide host="herdr" />
+  </div>
+  <Player slot="visual" title="shop / first run" modes={setup} />
+</Chapter>
+<Chapter title="Create your first piece" id="cut">
+  <p>
+    Let's try it in a repo called <code>shop</code>. A payment timed out and the retry charged a customer
+    twice. Start on <code>main</code> and run
+    <code>mp create --name payment-timeout</code>.
+  </p>
+  <p>
+    That gives you a new branch and a directory to work in. Your original checkout stays on{' '}
+    <code>main</code>.
+  </p>
+  <p data-setup="tmux" hidden>Inside tmux, <code>mp</code> switches to the new piece’s session.</p>
+  <p data-setup="herdr" hidden>Inside herdr, <code>mp</code> opens the piece’s workspace in the sidebar.</p>
+  <p data-setup="none">
+    Choose <strong>Switch to payment-timeout</strong>. With <a href="/docs/integrations/#shell">shell integration</a>
+    your shell follows you. Otherwise, run the <code>cd</code> command that <code>mp</code> prints.
+  </p>
+  <p>
+    If every fresh checkout needs the same setup, use the <a href="/docs/workflow/#per-piece-dev-setup">piece creation hook</a>.
+  </p>
+  <Player
+    slot="visual"
+    title="shop / payment-timeout"
+    modes={[
+      [...createPayment, { piece: 'payment-timeout', current: '~/shop\n$', destination: '~/shop/.monkeypuzzle/pieces/payment-timeout\n$' }],
+      ...multiplexers.map(mux => [...createPayment, {
+        mux, project: 'shop', pieces: ['', 'payment-timeout'], active: 'payment-timeout',
+        tab: 'zsh', lines: ['$ git branch --show-current', 'payment-timeout'],
+      }]),
+    ]}
+  />
+</Chapter>
+<Chapter title="Work on two pieces in parallel" id="handover">
+  <p data-setup="none">
+    Leave the payment tests running in one terminal. Open a second terminal in your repo
+    and start fixing the basket that empties when a customer signs in.
+  </p>
+  <p data-setup="tmux" hidden>
+    Leave the payment tests running in their tmux session. Switch back to
+    <code>mp/shop</code> and start fixing the basket that empties when a customer signs in.
+  </p>
+  <p data-setup="herdr" hidden>
+    Leave the payment tests running in their workspace. Choose <code>mp/shop</code> in the
+    herdr sidebar and start fixing the basket that empties when a customer signs in.
+  </p>
+  <p>
+    The steps to reproduce the bug are in <code>preserve-basket.md</code>.
+    Pass it to <code>mp create --handover</code> and you’ll find a copy at
+    <code>.DONOTCOMMIT/HANDOVER.md</code> in the new piece. With the <code>mp</code>
+    skill installed, your agent knows to look there too.
+  </p>
+  <a href="/docs/workflow/#handovers">Paste a handover, pipe it in or change its location</a>
+  <Player
+    slot="visual"
+    title="shop / payment-timeout + preserve-basket"
+    replace
+    modes={[
+      [
+        '◆ payment-timeout\n$ npm test -- payments\n  Running payment tests…',
+        '◆ ~/shop\n$ mp create --handover ~/handovers/preserve-basket.md\n✓ Created piece preserve-basket from main',
+        '◆ preserve-basket\n$ cat .DONOTCOMMIT/HANDOVER.md\nAdd an item as a guest, then sign in.\nExpected one item. Got zero.',
+        '$ nvim basket.ts\n● payment-timeout   tests still running\n● preserve-basket   editing basket.ts',
+      ],
+      ...multiplexers.map(mux => {
+        const shop = { mux, project: 'shop', pieces: ['', 'payment-timeout'] };
+        const basket = { ...shop, pieces: [...shop.pieces, 'preserve-basket'], active: 'preserve-basket' };
+        return [
+          { ...shop, active: 'payment-timeout', tab: 'tests', lines: ['$ npm test -- payments', 'Running payment tests…'] },
+          { ...shop, active: '', tab: 'zsh', lines: ['$ mp create --handover ~/handovers/preserve-basket.md'] },
+          { ...basket, tab: 'zsh', lines: ['$ cat .DONOTCOMMIT/HANDOVER.md', 'Add an item as a guest, then sign in.', 'Expected one item. Got zero.'] },
+          { ...basket, tab: 'nvim', lines: ['$ nvim basket.ts', 'basket.ts [+]', '  mergeBasket(guest, user)'] },
+        ];
+      }),
+    ]}
+  />
+</Chapter>
+<Chapter title="Switch back to the payment fix" id="switch">
+  <p>
+    The payment tests fail halfway through your edit. Run <code>mp switch payment-timeout</code>
+    to check the log. Your changes to <code>basket.ts</code> stay in the other worktree.
+  </p>
+  <p data-setup="none">
+    Save your edits and suspend or close the editor before switching in the same shell.
+  </p>
+  <p data-setup="tmux" hidden>
+    With the recommended tmux shortcuts enabled, press your prefix, then <kbd>P</kbd> for Pieces and <kbd>p</kbd> for the picker. Type <kbd>pay</kbd>
+    in the picker and press Enter. Your editor stays open in its session.
+  </p>
+  <p data-setup="herdr" hidden>
+    With the recommended herdr shortcuts enabled, press your prefix, then <kbd>m</kbd> for Monkeypuzzle. Type <kbd>pay</kbd>
+    in the picker and press Enter. Your editor stays open in its workspace.
+  </p>
+  <Player
+    slot="visual"
+    title="shop / mp switch"
+    replace
+    modes={[
+      [
+        '◆ preserve-basket\n$ git status --short\n M basket.ts',
+        jump +
+          '\n~/shop/.monkeypuzzle/pieces/payment-timeout\n$ tail callback.log\n  504  gateway timeout',
+        back + '\n$ git status --short\n M basket.ts',
+      ],
+      ...multiplexers.map(switchDemo),
+    ]}
+  />
+</Chapter>
+<Chapter title="Commit the fix">
+  <p>
+    Back in <code>payment-timeout</code>, reproduce the double charge by retrying a
+    payment after a timeout. If the bank hasn’t replied, return <code>pending</code>
+    for the original payment instead of starting a second charge.
+  </p>
+  <Player
+    slot="visual"
+    title="shop / payment-timeout"
+    steps={[
+      jump,
+      '❯ You  ·  Write a regression test for a retry after a timeout. Run it before changing the code.',
+      '● Coding Agent  ·  Expected one charge, got two.',
+      '❯ You  ·  Reuse the payment ID and return pending while we wait for the bank. Rerun the test.',
+      '✓ Coding Agent  ·  Two attempts, one charge. The retry returned pending.',
+      '$ git add payment.ts payment.test.ts\n$ git commit -m "Reuse the payment ID on retry"',
+    ]}
+  />
+</Chapter>
+<Chapter title="Stacked pieces" id="stack">
+  <p id="submit">
+    When the API returns <code>pending</code>, checkout should show “Waiting for payment”
+    and disable the Pay button. Only <code>payment-timeout</code> knows about that status so far.
+  </p>
+  <p>
+    Use <code>--parent</code> to start <code>payment-ui</code> from the committed API
+    change. You can build and test the screen before the API lands on <code>main</code>.
+  </p>
+  <Player
+    slot="visual"
+    title="shop / stacked pieces"
+    steps={[
+      '$ mp create --parent payment-timeout --name payment-ui',
+      '✓ Created piece payment-ui from payment-timeout',
+      '$ mp list\nmain\n├─ preserve-basket\n└─ payment-timeout\n   └─ payment-ui',
+    ]}
+  />
+</Chapter>
+<Chapter title="Keep stacks in sync" id="restack">
+  <p>
+    The API now includes a suggested delay before checkout checks the payment status
+    again. Commit the change and its tests in <code>payment-timeout</code>.
+    Save your UI work in a commit too.
+  </p>
+  <p>
+    Preview the update with <code>mp stack sync</code>. Apply it, then run the checkout
+    tests in <code>payment-ui</code>. <a href="/docs/workflow/#stacking">Read the stack guide</a>
+  </p>
+  <Player
+    slot="visual"
+    title="shop / payment-ui"
+    steps={[
+      '$ mp switch payment-ui',
+      '$ mp stack sync\npayment-timeout → payment-ui',
+      '$ mp stack sync --apply\n✓ Updated payment-ui',
+      '$ npm test -- checkout\n✓ Pay stays disabled while payment is pending',
+    ]}
+  />
+</Chapter>
+<Chapter title="Merge locally" id="merge">
+  <p>
+    Merge the payment fix and its test first. <code>--reparent-children</code> makes
+    <code>main</code> the new parent of <code>payment-ui</code>, so you can finish the screen separately.
+  </p>
+  <p>
+    This example uses a repo that allows local merges. If your team requires review,
+    <a href="/docs/git-forge/">open a draft with the Git Forge Plugin</a>.
+  </p>
+  <Player slot="visual" title="shop / payment-timeout" steps={[
+    jump,
+    '$ mp merge --local --reparent-children',
+    '✓ Merged payment-timeout into main\n✓ payment-ui now builds on main',
+  ]}/>
+</Chapter>
+<Chapter title="Remove finished worktrees">
+  <p>
+    After merging the checkout screen and the basket fix, run <code>mp done</code> in each
+    finished piece. By default, <code>mp</code> checks that the branch has merged first.
+  </p>
+  <p data-setup="none">With shell integration, you’re back in the main checkout.</p>
+  <p data-setup="tmux" hidden>The piece’s tmux session closes and you’re back in <code>mp/shop</code>.</p>
+  <p data-setup="herdr" hidden>The piece disappears from the herdr sidebar and <code>mp/shop</code> gets focus.</p>
+  <a href="/docs/commands/#mp-done">See the cleanup options</a>
+  <Player
+    slot="visual"
+    title="shop / after all three merges"
+    modes={[
+      [back, '$ mp done\n✓ Removed preserve-basket worktree', '~/shop\n$'],
+      ...multiplexers.map(mux => [
+        back, '$ mp done\n✓ Removed preserve-basket worktree',
+        { mux, project: 'shop', pieces: [''], active: '', tab: 'zsh', lines: ['$ git branch --show-current', 'main'] },
+      ]),
+    ]}
+  />
+</Chapter>

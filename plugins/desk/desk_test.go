@@ -276,6 +276,22 @@ func TestStart_ConfiguredLauncherGetsArgsAndStdin(t *testing.T) {
 	if string(data) != want {
 		t.Errorf("launcher saw:\n%s\nwant:\n%s", data, want)
 	}
+	if err := os.Remove(script); err != nil {
+		t.Fatal(err)
+	}
+	if err := runStart(context.Background(), startInput{prompt: "add x", json: true}); err == nil || !strings.Contains(err.Error(), "launch failed") {
+		t.Fatalf("expected launch failure: %v", err)
+	}
+	if err := withStore(func(s *Store) error {
+		e, err := s.Get("ID2")
+		if err == nil && (e.State != "held" || e.Prompt != "add x") {
+			t.Errorf("failed launch left %+v", e)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 }
 
 func TestStatusSet_RejectsMissingLine(t *testing.T) {

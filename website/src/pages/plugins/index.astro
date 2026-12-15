@@ -1,0 +1,120 @@
+---
+import Story from '../../layouts/Story.astro';
+import MuxFrame from '../../components/MuxFrame.astro';
+import { pickerFrame } from '../../lib/mux-demo';
+import Chapter from '../../components/Chapter.astro';
+import Player from '../../components/Player.astro';
+---
+
+<Story
+  title="Plugins for Monkeypuzzle — Desk, tmux and herdr"
+  description="Explore Desk, switch pieces with tmux and herdr, or build your own plugin with the Monkeypuzzle CLI."
+>
+  <div class="site">
+    <div class="intro">
+      <h1>
+        Make it <em>your own.</em>
+      </h1>
+    </div>
+    <div class="feature-desk">
+      <Chapter label="Desk" title="Put one agent in charge of the workflow">
+        <p>
+          One agent runs Desk. It delegates work, tracks your active pieces and passes questions
+          and replies between agents. Each agent working on a piece can concentrate on its own task.
+        </p>
+        <p>Run <code>/unstick</code> to work through the agents waiting on you, one decision at a time.</p>
+        <a href="/docs/desk/">Read the Desk docs</a> · <a href="/plugins/desk">View the Desk demo</a>
+        <div slot="visual" class="desk-chat">
+          <p><strong>You</strong> Am I blocking anything right now?</p>
+          <p><strong>Desk</strong> Yes. The agent on <code>csv-export</code> wants to know
+            whether to include hidden columns.</p>
+          <p>I can tell it to keep to the original spec, or if you want to handle this yourself,
+            switch to the piece with <code>! mp desk go csv-export</code>.</p>
+        </div>
+      </Chapter>
+    </div>
+    <Chapter title="tmux" id="tmux">
+      <p>Find a piece across projects, create one or jump to a blocked agent from a popup in your current pane.</p>
+      <a href="/docs/tmux/">Read the tmux docs</a>
+      <div slot="visual" class="picker-example"><MuxFrame {...pickerFrame('tmux')} /></div>
+    </Chapter>
+    <Chapter title="herdr" id="herdr">
+      <p>The picker finds pieces even when their workspace is closed. Type a new name to create a piece.</p>
+      <a href="/docs/herdr/">Read the herdr docs</a>
+      <div slot="visual" class="picker-example"><MuxFrame {...pickerFrame('herdr')} /></div>
+    </Chapter>
+    <Chapter title="Git Forge Plugin" id="forge">
+      <p>
+        The Git Forge Plugin adds <code>mp pr</code>. Use the same command to open
+        a pull request on GitHub or a merge request on GitLab. If you stack pieces,
+        the parent branch is the default base for review.
+      </p>
+      <a href="/docs/git-forge/">Read the Git Forge docs</a>
+      <Player
+        slot="visual"
+        title="mp pr / GitLab"
+        steps={[
+          '$ mp pr create --draft',
+          '✓ Opened draft merge request !42 against payment-timeout',
+          '$ mp pr ready\n✓ Merge request !42 is ready for review',
+        ]}
+      />
+    </Chapter>
+    <Chapter title="Machines Plugin" id="machines">
+      <p>
+        Keep the repo on your laptop and put a piece on a Linux machine.
+        The worktree, dependencies and build stay on that machine. Run
+        <code>mp status</code> on your laptop and <code>mp</code> checks the piece over SSH.
+      </p>
+      <p>Publish snapshots to the plugin’s optional server to see progress across machines in one dashboard.</p>
+      <a href="/docs/remote-development/">Read the Machines docs</a>
+      <Player
+        slot="visual"
+        title="mp create / remote worktree"
+        steps={[
+          '$ mp create --remote wire --name linux-build',
+          '✓ Placed linux-build on wire',
+          '$ mp status linux-build\nCurrent piece: linux-build\nWorktree: /home/dev/.local/share/mp/app/.monkeypuzzle/pieces/linux-build',
+        ]}
+      />
+    </Chapter>
+    <Chapter title="Write a plugin">
+      <p>
+        If your shell script is called <code>mp-report</code> and lives on your PATH, enable it with{' '}
+        <code>mp plugin enable report</code>. Now <code>mp report</code> runs it. This one pipes the
+        piece list through <code>jq</code>.
+      </p>
+      <p>
+        For work that should happen every time you create a piece, put the script in{' '}
+        <code>on-piece-create.sh</code>.
+      </p>
+      <a href="/docs/commands/#plugins">Read the plugin development docs</a>
+      <Player
+        slot="visual"
+        title="mp-report / shell script"
+        steps={['#!/bin/sh', "mp list --json | jq -r '.[].name'"]}
+      />
+    </Chapter>
+  </div>
+</Story>
+<style>
+  .desk-chat {
+    padding: clamp(18px, 3vw, 32px);
+    background: var(--mp-ink-950);
+    border: 1px solid var(--mp-border);
+    border-radius: 14px;
+    font: 15px/1.65 var(--mp-font-mono);
+  }
+  .desk-chat p { margin: 0; font: inherit; }
+  .desk-chat p + p { margin-top: 1em; }
+  .desk-chat strong { display: block; color: var(--mp-green-300); }
+  .desk-chat p:first-child strong { color: var(--mp-ink-200); }
+  .desk-chat code { font: inherit; }
+  .picker-example {
+    padding: clamp(8px, 2vw, 22px);
+    background: var(--mp-ink-950);
+    border: 1px solid var(--mp-border);
+    border-radius: 14px;
+    font-family: var(--mp-font-mono);
+  }
+</style>

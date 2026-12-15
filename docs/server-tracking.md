@@ -1,7 +1,7 @@
-# The mp-server piece registry
+# Machines Plugin — piece registry
 
-mp-server's primary purpose is a durable global registry of pieces from different
-machines and developers. Each developer's account is private initially; sharing,
+The [Machines Plugin](remote-development.md) includes `mp-server`, an optional
+server that keeps a record of the pieces you publish across machines. Each developer's account is private initially; sharing,
 teams, and workspace membership are not implemented. Pieces exist independently
 of a forge, PR, or background monitoring service.
 

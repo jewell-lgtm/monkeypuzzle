@@ -1,0 +1,12 @@
+---
+import Player from './Player.astro';
+---
+<Player
+  title="Desk / checkout"
+  steps={[
+    'payment-ui → Desk\n  For payment-timeout: Which field should payment-ui check before enabling Pay?',
+    'Desk → payment-timeout\n  Which field should payment-ui check before enabling Pay?',
+    'payment-timeout → Desk\n  Keep Pay disabled while payment.status is "pending".',
+    'Desk → payment-ui\n  Keep Pay disabled while payment.status is "pending".',
+  ]}
+/>

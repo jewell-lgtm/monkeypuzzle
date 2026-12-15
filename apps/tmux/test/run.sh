@@ -39,6 +39,28 @@ assert_eq() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# Source in a subshell so the stub never contacts a running tmux server.
+plugin_keys() (
+	tmux() {
+		case "$1" in
+		show-option) [[ "$3" != "@monkeypuzzle-key" ]] || printf '%s' "$test_key" ;;
+		bind-key) printf '%s\n' "$*" ;;
+		display-message) : ;;
+		esac
+	}
+	local test_key="$1"
+	shift
+	source "$DIR/../monkeypuzzle.tmux"
+)
+assert_eq "no keys without opt-in" "$(plugin_keys '')" ""
+for key in P z; do
+	keys="$(plugin_keys "$key")"
+	assert_eq "explicit table key $key" "${keys%%$'\n'*}" "bind-key $key switch-client -T monkeypuzzle"
+	assert_eq "picker in the Pieces table" "$(grep -c 'bind-key -T monkeypuzzle p display-popup' <<<"$keys")" "1"
+done
+assert_eq "help prints opt-in config" "$(bash "$DIR/../monkeypuzzle.tmux" --bindings | grep '^set ')" "set -g @monkeypuzzle-key 'P'"
+
+
 # Canned `mp go --json` output: two real projects (one with pieces and
 # adoptable branches, one bare) plus a non-project entry that must be filtered
 # out. dark-mode is an adopted branch whose name differs from the piece name.

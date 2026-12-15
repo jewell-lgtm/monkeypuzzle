@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -217,18 +218,26 @@ func (h *Handler) EnsureExclude(ctx context.Context, workDir, mpDir string) erro
 	if mpDir == "" {
 		mpDir = DirName
 	}
+	return h.EnsureLocalExcludes(ctx, workDir, excludeEntries(mpDir))
+}
+
+// EnsureLocalExcludes adds exact patterns to the repository's private exclude file.
+func (h *Handler) EnsureLocalExcludes(ctx context.Context, workDir string, entries []string) error {
 	common, err := adapters.NewGit(h.deps.Exec).CommonDir(ctx, workDir)
 	if err != nil {
 		return nil // not a git repo (or git missing): nothing to exclude in
 	}
 	path := filepath.Join(common, "info", "exclude")
-	existing, _ := h.deps.FS.ReadFile(path)
+	existing, err := h.deps.FS.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	have := map[string]bool{}
 	for _, line := range strings.Split(string(existing), "\n") {
 		have[strings.TrimSpace(line)] = true
 	}
 	var missing []string
-	for _, e := range excludeEntries(mpDir) {
+	for _, e := range entries {
 		if !have[e] {
 			missing = append(missing, e)
 		}

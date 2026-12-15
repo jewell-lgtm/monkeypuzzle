@@ -13,14 +13,23 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
-    "@astrojs/node": "^9.4.4",
-    "astro": "^5.16.6",
+    "@astrojs/node": "^11.2.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "astro": "^7.5.1",
     "lucide-static": "^0.460.0"
   },
   "devDependencies": {
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.6"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "sharp"]
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp"
+    ],
+    "overrides": {
+      "css-what@7": "8.1.0",
+      "esbuild@0.27": "0.28.2"
+    }
   }
 }

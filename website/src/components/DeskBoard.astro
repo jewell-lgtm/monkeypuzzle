@@ -1,0 +1,111 @@
+---
+const rows = [
+  [
+    'Checkout bugs',
+    '',
+    '3 pieces · 1 needs you',
+    'Keep guest items through login and charge each order once.',
+  ],
+  [
+    'preserve-basket',
+    'needs you',
+    'Should guest baskets survive login?',
+    'web / Coding Agent · Found a session reset after sign-in. Waiting for a decision before changing the merge rule.',
+  ],
+  [
+    'payment-timeout',
+    'working',
+    'Reproducing the callback timeout',
+    'api / Coding Agent · The second callback can arrive after the first charge succeeds.',
+  ],
+  [
+    'payment-ui',
+    'waiting',
+    'Waiting for the pending status',
+    'web / Coding Agent · Checkout needs the pending status to disable the Pay button.',
+  ],
+  [
+    'Account settings',
+    '',
+    '2 pieces · 1 needs you',
+    'Let customers edit and validate their own profile.',
+  ],
+  [
+    'profile-form',
+    'needs you',
+    'Ready for review',
+    'web / Coding Agent · Check the inline errors on the email field.',
+  ],
+  [
+    'update-profile',
+    'working',
+    'Adding validation',
+    'api / Coding Agent · Rejecting empty display names before saving.',
+  ],
+];
+---
+
+<div class="desk-board">
+  <div class="bar">
+    ◆ mp desk <span>5 pieces · 2 need you</span>
+  </div>
+  <div class="board-body">
+    <div role="group" aria-label="Topics and pieces">
+      {rows.map(([name, status, line], i) => (
+        <button class:list={[status ? 'piece' : 'topic']} aria-pressed={i === 1} data-row>
+          <strong>
+            {status ? '' : '◆ '}
+            {name}
+          </strong>
+          {status && (
+            <>
+              <span class:list={{ ask: status === 'needs you' }}>
+                {status === 'working' ? '●' : status === 'waiting' ? '○' : '▶'} {status}
+              </span>
+              <small>{line}</small>
+            </>
+          )}
+        </button>
+      ))}
+    </div>
+    <div class="inspector" aria-live="polite">
+      {rows.map(([name, status, line, detail], i) => (
+        <div hidden={i !== 1}>
+          <div class="kicker">
+            {status ? 'Piece' : 'Topic'} / {name}
+          </div>
+          <h2>{line}</h2>
+          <p>{detail}</p>
+          <a href={i === 1 ? '#attention' : status ? '#logs' : '#topic'}>
+            {i === 1 ? 'Explore your options' : status ? 'See how updates work' : 'Explore topics'} →
+          </a>
+        </div>
+      ))}
+    </div>
+  </div>
+  <div class="hint">↑ ↓ or select a row to inspect</div>
+</div>
+<script>
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-row]')];
+  const panels = document.querySelectorAll<HTMLElement>('.inspector > div');
+  buttons.forEach((button, i) => {
+    button.onclick = () =>
+      buttons.forEach((b, j) => {
+        b.setAttribute('aria-pressed', String(i === j));
+        panels[j].hidden = i !== j;
+      });
+    button.onkeydown = (e) => {
+      const target: Record<string, number> = {
+        ArrowUp: i - 1,
+        ArrowDown: i + 1,
+        Home: 0,
+        End: buttons.length - 1,
+      };
+      if (!Object.keys(target).includes(e.key)) return;
+      e.preventDefault();
+      const next = buttons[(target[e.key] + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
+    };
+  });
+</script>

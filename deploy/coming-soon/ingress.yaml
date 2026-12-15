@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: monkeypuzzle-coming-soon
+  namespace: monkeypuzzle
+  annotations:
+    traefik.ingress.kubernetes.io/router.priority: "100"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: monkeypuzzle.app
+      http:
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: monkeypuzzle-coming-soon
+                port:
+                  number: 80

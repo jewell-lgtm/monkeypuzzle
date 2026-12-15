@@ -1,9 +1,11 @@
 ---
 title: "Integrations"
 order: 4
+section: "Reference"
+label: "Integrations"
 ---
 <!-- Generated from docs/integrations.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
-The piece workflow needs git, a forge CLI (`gh` or `glab`) and a terminal.
+The piece workflow needs Git and a terminal. For reviews on a Git forge, use `gh` for GitHub or `glab` for GitLab. The [Git Forge Plugin](/docs/git-forge/) adds the `mp pr` command.
 Everything on this page is optional: ways to connect mp to the editor, shell,
 multiplexer, coding agents and machines you already use. Run `mp doctor` to
 see which of them are set up on this machine.
@@ -58,9 +60,9 @@ mp switch add-login --open --with 'cursor {path}'
 ### Follow mp into the worktree: `mp shell-init`
 
 mp never changes your shell's directory on its own. Without a multiplexer
-session to attach, `mp create` and `mp switch` print the worktree path and
-leave you where you are. `mp shell-init` prints a small `mp` shell function
-that closes the loop:
+session to attach, `mp create` offers to switch after creating a piece.
+If you accept, run the printed `cd` command or install the shell function
+below to have your shell change directory for you.
 
 ```bash
 eval "$(mp shell-init zsh)"       # ~/.zshrc
@@ -140,13 +142,7 @@ tmux ls | grep "^mp/"                      # all mp sessions
 tmux attach -t mp/<project>/<piece>        # raw tmux attach
 ```
 
-The companion plugin in [`apps/tmux`](https://github.com/jewell-lgtm/monkeypuzzle/blob/main/apps/tmux/README.md) binds a
-`prefix m` chord table: an `fzf` popup for switching between pieces and
-branches — or creating one by typing a name nothing matches (`prefix m p`), a
-paste-a-branch jump scoped to the current repo
-(`prefix m g`), piece creation (`prefix m c`), agent focus (`prefix m a` /
-`m b`), and more. It reads state with `mp go --json` and hands the session work
-back to mp.
+The optional [tmux plugin](/docs/tmux/) adds a popup picker. See the plugin guide for installation and recommended shortcuts.
 
 #### Tmux 101
 
@@ -178,7 +174,7 @@ New to both? The whole setup is four lines:
 ```bash
 brew install herdr                 # or see herdr.dev for other platforms
 mp config set multiplexer herdr    # once per machine
-herdr plugin install jewell-lgtm/monkeypuzzle/apps/herdr
+herdr plugin install jewell-lgtm/monkeypuzzle/apps/herdr  # optional pickers
 herdr                              # launch or attach to the session
 ```
 
@@ -213,35 +209,7 @@ The prefix is `Ctrl+b` unless you change `[keys] prefix` in
 | `Ctrl+b b` | toggle the sidebar |
 | `Ctrl+b q` | detach; the session keeps running |
 
-#### What the plugin adds
-
-herdr covers natively what the tmux plugin needed pickers and status-line
-hacks for — workspace switching, per-pane agent state, ambient status in the
-sidebar. So the [herdr plugin](https://github.com/jewell-lgtm/monkeypuzzle/blob/main/apps/herdr/README.md) only adds the verbs
-where mp holds data herdr doesn't:
-
-| Action | Description |
-| --- | --- |
-| `monkeypuzzle.open` | picker over every piece and project main mp knows about, **including pieces that have a worktree but no live workspace** — which herdr's own switcher cannot show; a typed name that matches no row creates that piece |
-| `monkeypuzzle.create` | pick a project, then name the piece or describe it as a prompt |
-| `monkeypuzzle.adopt` | adopt an existing local or remote branch as a piece |
-| `monkeypuzzle.blocked` | jump straight to the most urgent blocked agent, across every project |
-
-Bind them yourself — the plugin ships no default keys:
-
-```toml
-[[keys.command]]
-key = "prefix+m"
-type = "plugin_action"
-command = "monkeypuzzle.open"
-description = "monkeypuzzle: open piece"
-
-[[keys.command]]
-key = "prefix+u"
-type = "plugin_action"
-command = "monkeypuzzle.blocked"
-description = "monkeypuzzle: jump to blocked agent"
-```
+The [herdr plugin guide](/docs/herdr/) covers the picker, recommended shortcuts and available actions.
 
 #### Agent state
 
@@ -288,15 +256,12 @@ echo '{"name":"my-feature","skip_switch":true}' | mp create
 
 Reference: [Agent commands](/docs/commands/#agent-commands).
 
-## Remote boxes
+## Machines Plugin
 
-mp can drive a project that lives on another machine over ssh
-(`mp --project <name> <cmd>`), or place a single piece of a local project on a
-box (`mp create --remote=<box>`). Hooks, worktrees and forge auth all resolve
-on the box. See [Remote development](/docs/remote-development/).
+Place a single worktree on another machine with `mp create --remote=<box>`
+or run commands against a remote project with `mp --project <name> <cmd>`.
+The [Machines Plugin](/docs/remote-development/) uses SSH for both.
 
-## Dashboard
-
-The Monkeypuzzle server syncs your GitHub and GitLab repos and draws each
-stack of PRs as a live tree in the browser, with an MCP endpoint for agents.
-The CLI doesn't need it. To run your own, see [Self-hosting](/docs/self-hosting/).
+The plugin’s optional [server](/docs/self-hosting/) hosts a private
+[piece registry](/docs/server-tracking/). Publish snapshots with `mp tracking report --state working`
+to see progress across machines in the dashboard or query it over MCP.

@@ -1,5 +1,9 @@
 # Command Reference
 
+Core commands manage local pieces, worktrees, stacks, merges and cleanup.
+The [Git Forge Plugin](git-forge.md) handles code review and the
+[Machines Plugin](remote-development.md) manages remote worktrees.
+
 ## Input Modes
 
 Every command follows the same interaction contract, in priority order:
@@ -11,7 +15,7 @@ Every command follows the same interaction contract, in priority order:
 | Stdin JSON  | Piped input                 | `echo '{}' \| mp <cmd>`  |
 | Example     | `--schema` flag             | `mp <cmd> --schema`      |
 
-In interactive mode a Bubble Tea wizard walks you through the decisions, using
+In interactive mode a wizard walks you through the decisions, using
 defaults inferred from detected state; commands with several decisions are
 multi-step wizards. **Flags skip the corresponding wizard steps** — pass enough
 flags and the command runs straight through with no wizard. Stdin JSON is the
@@ -227,7 +231,7 @@ longer need. Inspect-only leaves PR and agent context untouched.
 
 ## mp init
 
-Initialize monkeypuzzle in current directory.
+Initialize Monkeypuzzle in the current directory. The current wizard asks for a Git forge even for local use. Accept the default to work without a hosting account.
 
 ### Usage
 
@@ -243,7 +247,7 @@ mp init --schema               # Output schema
 | Flag                 | Description                                                       | Default        |
 | -------------------- | ----------------------------------------------------------------- | -------------- |
 | `--name`             | Project name                                                      | Directory name |
-| `--pr-provider`      | PR provider (`github`, `gitlab`)                                  | `github`       |
+| `--pr-provider`      | Git forge (`github`, `gitlab`)                                  | `github`       |
 | `--dir`              | Directory (relative to repo root) for monkeypuzzle state          | `.monkeypuzzle`|
 | `--gitignore`        | Regenerate `<dir>/.gitignore` only (no other changes)             | `false`        |
 | `--schema`           | Print an example input document and exit                          | -              |
@@ -286,9 +290,7 @@ commit that predates the committed `.gitignore` (e.g. the first pieces after
 checks never trip over mp's own state. `mp init`, `mp reinit`, `mp move` and
 piece creation all refresh it.
 
-### Providers
-
-**PR Providers:**
+### Git forges
 
 - `github` - PR management via `gh` CLI
 - `gitlab` - MR management via `glab` CLI
@@ -552,12 +554,20 @@ Human-readable message to stderr.
 Create a new piece: a git worktree on its own branch (plus a multiplexer
 session, if you use one). Alias: `mp new`.
 
+In an interactive shell without a multiplexer, choose **Stay here** or
+**Switch to the piece**. Escape leaves you where you are. The piece is already
+created. The [shell integration](integrations.md#shell) changes directory for you.
+Without it, run the printed `cd` command. Use `--skip-switch` to skip the prompt.
+Agents and scripts get JSON with the new worktree path.
+
 ### Usage
 
 ```bash
 mp create
 mp create --name my-feature
 mp create --prompt "add dark mode"        # name auto-generated from the prompt
+mp create --handover ~/handovers/fix-login.md
+printf '%s\n' '# Fix login' 'Keep the basket on sign-in.' | mp create --handover -
 mp create --parent parent-piece           # stack on another piece
 mp create --skip-switch  # Don't auto-switch to new piece
 mp create --name my-feature --open        # also open it in your editor
@@ -569,6 +579,7 @@ mp create --remote wire --name fix-auth   # place the piece on the ssh box "wire
 | Flag                  | Description                                       | Default        |
 | --------------------- | ------------------------------------------------- | -------------- |
 | `--name`              | Custom piece name                                 | Auto-generated |
+| `--handover`          | Copy a file into the new worktree, or read Markdown from stdin with `-` | - |
 | `--prompt`            | Create from a prompt (name auto-generated)        | -              |
 | `-p, --parent`        | Parent piece name to branch from (stacks the piece) | `main`       |
 | `--skip-switch`       | Don't switch to the new piece after creation      | `false`        |
@@ -576,6 +587,17 @@ mp create --remote wire --name fix-auth   # place the piece on the ssh box "wire
 | `--open`              | Also open the new worktree with your opener (see [`mp open`](#mp-open)) | `false` |
 | `--with`              | Opener command for `--open` (overrides `$MP_OPEN` and `open_command`) | -  |
 | `--remote`            | Place the piece on this ssh box: the worktree, hooks, agent and PR live there, the project stays here. First use clones + `mp init`s the repo on the box under `~/.local/share/mp/<project>`. `--parent` must be `main` or a piece already on the same box. Also `"remote"` in stdin JSON. See [Remote development](remote-development.md#placing-a-piece-on-a-box) | - |
+
+### Handovers
+
+[Create from a handover](workflow.md#handovers) using the wizard, a file or a pipe.
+For JSON input, pass `{"handover":"notes.md"}` or
+`{"handover_markdown":"# Fix login\nKeep the basket."}`. Choose one source.
+Use `--handover -` for raw Markdown. Ordinary stdin still expects JSON.
+Use a local worktree and omit `--prompt` and `--remote`.
+
+Both create and `mp status --json` report the absolute `handover_path` when a
+brief is present. The contents stay out of command output and piece metadata.
 
 ### What it does
 
@@ -952,7 +974,9 @@ mp abandon foo --delete-branch          # Also delete git branch
 
 ## mp pr create
 
-Create a pull/merge request for the current piece. Pushes the branch to origin and opens the PR/MR via the configured provider's CLI — `gh` for GitHub or `glab` for GitLab (set `pr_provider` at `mp init`). Run from within a piece worktree.
+The [Git Forge Plugin](git-forge.md) provides this command.
+
+Create a pull/merge request for the current piece. Pushes the branch to origin and opens the PR/MR via the configured forge’s CLI — `gh` for GitHub or `glab` for GitLab. Run from within a piece worktree.
 
 ### Usage
 
@@ -984,9 +1008,11 @@ For a stacked piece, the base auto-detects to the parent piece's branch so the P
 
 ## mp pr ready
 
+The [Git Forge Plugin](git-forge.md) provides this command.
+
 Flip the current piece's draft PR/MR to ready-for-review. Reads the PR number
 from `.monkeypuzzle/pr-metadata.json` and fires the `before-pr-ready` /
-`after-pr-ready` hooks around the provider call. Run from within a piece
+`after-pr-ready` hooks around the forge call. Run from within a piece
 worktree.
 
 ### Usage
@@ -1046,7 +1072,7 @@ echo '{"force":true}' | mp done
 
 ## mp settle
 
-Remove a published piece from your private mp-server registry without declaring
+Remove a published piece from the [Machines Plugin registry](server-tracking.md) without declaring
 a workflow outcome. Settling does not touch the branch, worktree, PR, session,
 or local piece. Use `mp done` after merge and `mp abandon` when intentionally
 discarding work.
@@ -1203,7 +1229,7 @@ mp stack graph --repo owner/name --provider gitlab --default-branch develop
 | ------------------ | ----------------------------------------------- | --------- |
 | `--repo`           | Repository as `owner/name` (required)           | -         |
 | `--default-branch` | Trunk branch                                    | Auto-detected from the forge |
-| `--provider`       | Forge provider: `github` or `gitlab`            | `github`  |
+| `--provider`       | Git forge — `github` or `gitlab`            | `github`  |
 | `--limit`          | Max PRs to fetch                                | `200`     |
 
 ### mp stack append / prepend
@@ -1329,7 +1355,7 @@ mp doctor --json   # JSON even on a terminal
 It checks, in order: the user config file, the configured multiplexer
 (installed? is this terminal inside it?), whether the
 [`mp shell-init`](#mp-shell-init) wrapper is loaded, what [`mp open`](#mp-open)
-will run, `git`, and, inside a project, the forge CLI for its provider (`gh`
+will run, `git`, and, inside a project, the configured forge’s CLI (`gh`
 or `glab`, installed and authenticated) and whether Claude Code hooks report
 to mp. Each check is `ok`, `warn` or `info`, with a fix when there is one:
 
@@ -1376,6 +1402,7 @@ mp config set merge_strategy forge        # merge PRs on the forge where a proje
 | Key                   | Description                                | Values                |
 | --------------------- | ------------------------------------------ | --------------------- |
 | `multiplexer`         | Terminal multiplexer for piece sessions ([Integrations](integrations.md#multiplexers)) | `none` (default), `tmux`, `zellij`, `cmux`, `herdr` |
+| `handover_path`       | Worktree-relative handover file | `.DONOTCOMMIT/HANDOVER.md` |
 | `open_command`        | Command template [`mp open`](#mp-open) runs | e.g. `code {path}`; placeholders `{path}` `{piece}` `{project}` `{branch}`; unset by default |
 | `done_require_merged` | Whether [`mp done`](#mp-done) refuses unmerged pieces (`--force` bypasses per call) | `true` (default), `false` |
 | `merge_require_updated` | Whether [`mp merge`](#mp-merge) refuses when the target is ahead (`--no-update-check` bypasses per call) | `true` (default), `false` |
@@ -1662,6 +1689,8 @@ same split the repo uses for `AGENTS.md` and its `CLAUDE.md` symlink.
 same files, but prints a deprecation notice.
 
 ## Plugins
+
+The [Git Forge Plugin](git-forge.md) (`forge`) adds `mp pr`. The [Machines Plugin](remote-development.md) (`machines`) manages worktrees on other machines.
 
 `mp <name> …` runs the binary `mp-<name>` when `<name>` is not a built-in
 command and the plugin is on, the way `git <name>` runs `git-<name>`. mp looks

@@ -15,7 +15,8 @@ const (
 
 // UserConfig represents user-level monkeypuzzle configuration.
 type UserConfig struct {
-	Multiplexer string `json:"multiplexer,omitempty"` // "tmux", "zellij", "cmux", "herdr", or "none"
+	HandoverPath string `json:"handover_path,omitempty"`
+	Multiplexer  string `json:"multiplexer,omitempty"` // "tmux", "zellij", "cmux", "herdr", or "none"
 	// DoneRequireMerged gates `mp done` on the piece branch being merged.
 	// Pointer so an absent key means the default (true) rather than false.
 	DoneRequireMerged *bool `json:"done_require_merged,omitempty"`

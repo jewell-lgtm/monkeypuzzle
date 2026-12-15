@@ -1,9 +1,9 @@
 # mp — the monkeypuzzle CLI
 
-The `mp` command. Each unit of work is a **piece**: a branch in its own git
-worktree (with optional terminal integration), with shell hooks fired at every lifecycle
-transition. Pieces stack — `mp stack` operates over the whole stack — and
-`mp pr create` / `mp pr ready` open and flip forge PRs.
+Each piece has a branch and a Git worktree. Use `mp stack` to keep dependent
+changes in sync. The planned [Git Forge Plugin](../../docs/git-forge.md)
+will add `mp pr`. The [Machines Plugin](../../docs/remote-development.md)
+will manage worktrees on other machines. Both features are built in today.
 
 Every command takes flags, stdin JSON, or runs interactively; `--schema` prints
 the JSON shape. Same surface for humans and agents — there is no separate agent

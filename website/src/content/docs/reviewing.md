@@ -1,6 +1,8 @@
 ---
 title: "Code Review Guide"
-order: 8
+order: 15
+section: "Contributing"
+label: "Code review"
 ---
 <!-- Generated from docs/reviewing.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
 ## Philosophy

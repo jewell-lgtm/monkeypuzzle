@@ -38,29 +38,39 @@ method below against a local clone.
 ### Manual
 
 Clone the repo (or use your existing checkout) and source the entry script from
-`~/.tmux.conf`:
+`~/.config/tmux/tmux.conf`:
 
 ```tmux
 run-shell ~/path/to/monkeypuzzle/apps/tmux/monkeypuzzle.tmux
 ```
 
-Reload tmux (`tmux source-file ~/.tmux.conf`) and the key-bindings are live.
+## Key bindings
 
-## Usage
+The plugin binds no keys by default. Run `bash apps/tmux/monkeypuzzle.tmux --bindings`
+from the repository to print the suggested settings. To enable them, add this line
+to `~/.config/tmux/tmux.conf` **before** the plugin’s `run-shell` line or TPM startup.
 
-Every action is a two-key chord: `prefix m`, then one of the keys below (the
-plugin claims a single key in the prefix table and puts everything in a
-`monkeypuzzle` key table).
+```tmux
+set -g @monkeypuzzle-key 'P'
+```
+
+Reload with `tmux source-file ~/.config/tmux/tmux.conf`. If you already use
+`~/.tmux.conf` or `$XDG_CONFIG_HOME/tmux/tmux.conf`, edit and reload that file instead.
+
+Press your prefix, then uppercase **P** for **Pieces**, then **p** for the picker.
+Choose a different table key if you already use `P`. Older versions claimed
+`prefix m` for the plugin. Reloading leaves existing bindings in running servers
+alone, so that shortcut may persist until you start a fresh server.
 
 | Chord (after prefix) | Action                                                        |
 | -------------------- | ------------------------------------------------------------- |
-| `m p`                | Switch: pick a piece, branch, or main session — or create, finish, or abandon one |
-| `m g`                | Go to a branch: paste a name — switch, adopt, or create it    |
-| `m c`                | Create: pick a project, name the piece, create + switch       |
-| `m a`                | Agents: pick a live agent (blocked first), focus its pane     |
-| `m b`                | Jump straight to the first blocked agent — no picker          |
-| `m t`                | Toggle a sidecar shell split in the current piece's worktree  |
-| `m m`                | Cheat sheet: list these bindings                              |
+| `P p`                | Switch: pick a piece, branch, or main session — or create, finish, or abandon one |
+| `P g`                | Go to a branch: paste a name — switch, adopt, or create it    |
+| `P c`                | Create: pick a project, name the piece, create + switch       |
+| `P a`                | Agents: pick a live agent (blocked first), focus its pane     |
+| `P b`                | Jump straight to the first blocked agent — no picker          |
+| `P t`                | Toggle a sidecar shell split in the current piece's worktree  |
+| `P m`                | Cheat sheet: list these bindings                              |
 
 The switch picker shows `project/piece` rows (plus each project's adoptable
 branches) with a preview pane of each piece's `git status` and recent commits.
@@ -71,10 +81,10 @@ project's main row, and `branch` for adoptable branches.
 Whatever you type there is a name as much as a filter: `alpha/new-thing` — or
 a bare `new-thing` from inside a project — that matches no row creates that
 piece on Enter, and `ctrl-o` (`alt-enter`) does the same over a name that does
-match. Both are the `mp switch --create` call `m g` makes, so an existing
+match. Both are the `mp switch --create` call `P g` makes, so an existing
 piece attaches and an existing branch is adopted rather than failing; `ctrl-o`
 with nothing typed — or a bare `alpha/`, which keeps alpha — drops into the
-full create flow (`m c`). A query that is a filter and not a name (fzf's `^`
+full create flow (`P c`). A query that is a filter and not a name (fzf's `^`
 `$` `!` `'` operators, two terms, anything `git check-ref-format` refuses) is
 turned down instead of handed to git.
 
@@ -87,7 +97,7 @@ own reason and offers that one escalation rather than dropping you back to a
 shell to retype it. Abandon always keeps the branch; use `mp abandon
 --delete-branch` for the rest. On a main or branch row the keys say there is
 no piece there and do nothing.
-The branch jump (`m g`) is repo-aware: it scopes to the project of the current
+The branch jump (`P g`) is repo-aware: it scopes to the project of the current
 pane's directory and takes whatever you paste — an existing piece attaches, an
 existing local or remote branch is adopted as a piece, and a brand-new name
 creates a piece whose branch is the pasted name verbatim (all one
@@ -96,9 +106,9 @@ create picker pre-selects the project of the current pane's directory; leaving
 the name blank lets you describe the piece as a free-form prompt instead
 (`mp create --prompt`).
 
-The agent picker (`m a`) reads `mp agent list --json` to build its rows, then
+The agent picker (`P a`) reads `mp agent list --json` to build its rows, then
 hands the selected agent's id to `mp agent focus <id>` — one mp invocation
-does all the resolving and pane-switching. `m b` is the same `mp agent focus
+does all the resolving and pane-switching. `P b` is the same `mp agent focus
 --blocked` call with no picker; since a run-shell binding has no popup to
 show anything in, it relays any stderr the call produces to a `tmux
 display-message` — "no blocked agents" when there's nothing to do, or the
@@ -109,7 +119,7 @@ processes in each piece session's panes and reads blocked/working/idle off
 the screen. (`mp integration install claude` optionally adds hook-reported
 precision — the `done` state and lifecycle hook events.) The sidecar shell is
 the escape hatch from keyboard-capturing agent TUIs: one chord to a real
-shell in the same worktree, `m t` again from inside it to close it.
+shell in the same worktree, `P t` again from inside it to close it.
 
 ## Status line
 
@@ -131,7 +141,7 @@ are live.
 Set these tmux options before the plugin loads (defaults shown):
 
 ```tmux
-set -g @monkeypuzzle-key 'm'             # prefix+<key> enters the chord table
+# set -g @monkeypuzzle-key 'P'           # opt in to shortcuts
 set -g @monkeypuzzle-bin 'mp'            # path/name of the mp binary
 set -g @monkeypuzzle-popup-width  '80%'
 set -g @monkeypuzzle-popup-height '70%'
@@ -152,7 +162,7 @@ the key that closed it). See `test/run.sh`.
 
 The plugin keeps tmux's existing `PATH` order, then adds `~/.local/bin`,
 `/opt/homebrew/bin`, and `/usr/local/bin`. For another install location,
-add it to tmux's environment, or set `@monkeypuzzle-bin` in `~/.tmux.conf`
+add it to tmux's environment, or set `@monkeypuzzle-bin` in `~/.config/tmux/tmux.conf`
 to the absolute path of `mp` and reload the plugin.
 
 All four picker popups keep failures visible until you press Enter.

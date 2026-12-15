@@ -169,3 +169,5 @@ a { color: inherit; text-decoration: none; }
   .cta { flex-direction: column; align-items: stretch; }
   .install { justify-content: space-between; }
 }
+
+.cli-flag { white-space: nowrap; }

@@ -18,7 +18,7 @@ var flagDesk string
 
 var rootCmd = &cobra.Command{
 	Use:   "mp desk",
-	Short: "A switchboard for delivering messages to and from agents running in separate pieces",
+	Short: "Coordinate work and relay messages between agents in active pieces",
 	Long: `The desk keeps one line per piece: the status its agent reports about
 itself, beside what mp sees live (agent state, PR). 'mp desk board' lists the
 pieces that need you first; 'mp desk go <piece>' takes you there; 'mp desk
@@ -32,7 +32,7 @@ Pieces belong to a desk (--desk, $MP_DESK, default_desk in config, else
 
 func main() {
 	rootCmd.PersistentFlags().StringVar(&flagDesk, "desk", "", "Desk id (default: $MP_DESK, then default_desk in config, then \"default\")")
-	rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), briefCmd(), boardCmd(), goCmd(), topicCmd())
+	rootCmd.AddCommand(startCmd(), statusCmd(), logCmd(), briefCmd(), boardCmd(), goCmd(), topicCmd(), skillCmd())
 	if err := rootCmd.ExecuteContext(context.Background()); err != nil {
 		os.Exit(1)
 	}

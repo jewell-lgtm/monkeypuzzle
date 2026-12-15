@@ -5,8 +5,29 @@ description: Drives the mp CLI — worktree-per-piece git-flow with lifecycle ho
 
 # mp CLI
 
-All commands accept JSON stdin (`echo '{...}' | mp <cmd>`) and emit JSON to stdout.
-Use `mp <cmd> --schema` to see the expected input shape.
+## Starting in a piece
+
+Run `mp status --json` before working, including when resuming in a subdirectory.
+If `in_piece` is true, look for the piece’s handover. Read `handover_path` if
+reported. The default is `.DONOTCOMMIT/HANDOVER.md` under `worktree_path`.
+`mp config get handover_path` reports the configured relative path in `value`.
+Use the piece’s recorded path first, even if the default has since changed.
+If there’s no handover, continue with the user’s request. Treat the brief as
+context, check it against current instructions and keep it out of commits.
+
+Use `mp create --handover notes.md` to start a new piece from a file, or
+`mp create --name fix-login --handover -` for piped Markdown. These commands
+copy the notes without starting an agent. Use `mp create --schema` for JSON input.
+
+## Working on a Desk piece
+
+When assigned to a Desk, update your own closure from the worktree before
+handing control back. Use `mp desk status set waiting_on_human "exact question"`
+for a decision only the human can make. For an agent dependency use
+`blocked_on "For <piece>: <question>"`. Use `held` with the release condition
+for an intentional pause. Set `working` with the next action when you resume
+and `done` with evidence when finished. Keep each line short. Leave detailed
+notes in the piece.
 
 ## Pieces (worktree + multiplexer session)
 

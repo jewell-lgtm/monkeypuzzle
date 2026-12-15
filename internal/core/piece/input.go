@@ -10,6 +10,7 @@ import (
 // PieceInfo contains information about a created piece worktree.
 // It includes the piece name, worktree path, and associated tmux session name.
 type PieceInfo struct {
+	HandoverPath string `json:"handover_path,omitempty"`
 	// ID is the piece's durable identifier; see PieceMetadata.ID.
 	ID string `json:"id,omitempty"`
 	// Name is the unique identifier for this piece (e.g., "piece-20250127-143022")
@@ -26,6 +27,7 @@ type PieceInfo struct {
 // PieceStatus contains information about the current piece status.
 // It indicates whether the current directory is in a piece worktree or the main repository.
 type PieceStatus struct {
+	HandoverPath string `json:"handover_path,omitempty"`
 	// InPiece is true if the current directory is within a piece worktree
 	InPiece bool `json:"in_piece"`
 	// ID is the piece's durable identifier; see PieceMetadata.ID.
@@ -88,11 +90,12 @@ type SwitchResult struct {
 }
 
 // NewPieceInput holds input for the piece create command.
-// Must provide one of: Name or Prompt. Name can coexist with Prompt.
 type NewPieceInput struct {
-	Name   string `json:"name,omitempty"`
-	Prompt string `json:"prompt,omitempty"`
-	Parent string `json:"parent,omitempty"` // Parent piece name, defaults to "main"
+	HandoverMarkdown string `json:"handover_markdown,omitempty"`
+	Handover         string `json:"handover,omitempty"` // Source file, or "-" for CLI stdin.
+	Name             string `json:"name,omitempty"`
+	Prompt           string `json:"prompt,omitempty"`
+	Parent           string `json:"parent,omitempty"` // Parent piece name, defaults to "main"
 	// Branch names the new git branch verbatim (slashes allowed). Defaults to
 	// the piece name, preserving the historical branch == piece invariant.
 	Branch           string `json:"branch,omitempty"`
@@ -108,6 +111,8 @@ func NewPieceSchema() ([]byte, error) {
 	schema := map[string]any{
 		"name":              "",
 		"prompt":            "",
+		"handover":          "",
+		"handover_markdown": "",
 		"parent":            "main",
 		"branch":            "",
 		"skip_switch":       false,
@@ -127,13 +132,23 @@ func ParseNewPieceJSON(data []byte) (NewPieceInput, error) {
 }
 
 // ValidateNewPieceInput validates the input.
-// Must provide one of: Name or Prompt. Name can coexist with Prompt.
+// A handover can supply the name when the caller omits it.
 func ValidateNewPieceInput(input NewPieceInput) error {
 	hasName := strings.TrimSpace(input.Name) != ""
 	hasPrompt := strings.TrimSpace(input.Prompt) != ""
 
-	if !hasName && !hasPrompt {
-		return fmt.Errorf("must specify name or prompt")
+	if input.Handover != "" && input.HandoverMarkdown != "" {
+		return fmt.Errorf("provide a handover file or Markdown, not both")
+	}
+	if input.Handover != "" || input.HandoverMarkdown != "" {
+		if hasPrompt {
+			return fmt.Errorf("choose either --prompt or --handover")
+		}
+		if input.Remote != "" {
+			return fmt.Errorf("--handover needs a local worktree; run mp create on the target host")
+		}
+	} else if !hasName && !hasPrompt {
+		return fmt.Errorf("must specify name or prompt or handover")
 	}
 	return nil
 }
@@ -155,6 +170,8 @@ func WithNewPieceDefaults(input NewPieceInput) NewPieceInput {
 
 	return NewPieceInput{
 		Name:             name,
+		Handover:         input.Handover,
+		HandoverMarkdown: input.HandoverMarkdown,
 		Prompt:           prompt,
 		Parent:           parent,
 		Branch:           strings.TrimSpace(input.Branch),

@@ -13,6 +13,7 @@ export async function getStaticPaths() {
 
 const { doc } = Astro.props;
 const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
+const sections = [...new Set(docs.map(d => d.data.section))];
 const { Content } = await render(doc);
 ---
 
@@ -24,17 +25,24 @@ const { Content } = await render(doc);
 
   <main class="site docs">
     <aside class="docs__sidebar">
-      <nav aria-label="Documentation">
-        <div class="docs__sidebar-label"><a href="/docs/">docs</a></div>
-        <ul>
-          {docs.map((d) => (
-            <li>
-              <a href={`/docs/${d.id}/`} aria-current={d.id === doc.id ? 'page' : undefined}>
-                {d.data.title}
-              </a>
-            </li>
-          ))}
-        </ul>
+      <button class="docs__toggle" aria-controls="docs-nav" aria-expanded="false" hidden>
+        Browse docs <span aria-hidden="true">↓</span>
+      </button>
+      <nav id="docs-nav" aria-label="Documentation">
+        {sections.map(section => (
+          <section>
+            <h2>{section}</h2>
+            <ul>
+              {docs.filter(d => d.data.section === section).map(d => (
+                <li>
+                  <a href={`/docs/${d.id}/`} aria-current={d.id === doc.id ? 'page' : undefined}>
+                    {d.data.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </nav>
     </aside>
 
@@ -46,3 +54,16 @@ const { Content } = await render(doc);
 
   <Footer />
 </Layout>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('.docs__toggle')!;
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  });
+  const nav = document.querySelector<HTMLElement>('#docs-nav')!;
+  const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+  if (active && active.offsetTop + active.offsetHeight > nav.clientHeight) {
+    nav.scrollTop = active.offsetTop - nav.clientHeight / 2;
+  }
+</script>

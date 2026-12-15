@@ -43,7 +43,7 @@ func (m Model) viewPRMethod() string {
 	return fmt.Sprintf(
 		"%s\n\n%s\n\n%s\n\n%s",
 		styles.Title.Render("Monkeypuzzle Init"),
-		styles.Label.Render("PR/MR management:"),
+		styles.Label.Render("Git forge:"),
 		renderOptions(labels, m.PRMethod),
 		styles.Subtle.Render("↑/↓ to choose • enter to continue • esc to cancel"),
 	)
@@ -56,7 +56,7 @@ func (m Model) viewConfirm() string {
 	}
 
 	return fmt.Sprintf(
-		"%s\n\n%s\n  Project: %s\n  PR:      %s\n\n%s",
+		"%s\n\n%s\n  Project: %s\n  Forge:   %s\n\n%s",
 		styles.Title.Render("Monkeypuzzle Init"),
 		styles.Label.Render("Configuration:"),
 		name,

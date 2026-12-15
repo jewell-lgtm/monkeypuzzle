@@ -3,6 +3,7 @@ package piece
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -68,6 +69,8 @@ func (h *Handler) SetMergeRequireUpdated(v bool) {
 
 // CreatePieceOptions configures piece creation behavior
 type CreatePieceOptions struct {
+	HandoverReader   io.Reader // Only used for --handover -.
+	handover         *handover
 	OverwriteSession bool   // If true, replace existing main repo session
 	Parent           string // Parent piece name, defaults to "main"
 	// RepoRoot, when set, anchors creation at this main repo root instead of
@@ -92,6 +95,23 @@ func (h *Handler) CreatePieceWithInput(ctx context.Context, input NewPieceInput,
 		opts.Branch = input.Branch
 	}
 
+	if input.Handover != "" || input.HandoverMarkdown != "" {
+		if err := ValidateNewPieceInput(input); err != nil {
+			return PieceInfo{}, err
+		}
+		if input.HandoverMarkdown != "" {
+			input.Handover = "-"
+			opts.HandoverReader = strings.NewReader(input.HandoverMarkdown)
+		}
+		brief, err := readHandover(input.Handover, opts.HandoverReader)
+		if err != nil {
+			return PieceInfo{}, err
+		}
+		opts.handover = brief
+		if input.Name == "" {
+			input.Name = brief.name
+		}
+	}
 	if input.Prompt != "" {
 		return h.CreatePieceFromPrompt(ctx, input.Name, input.Prompt, opts)
 	}
@@ -135,6 +155,12 @@ func (h *Handler) CreatePiece(ctx context.Context, pieceName string, opts Create
 	piecesDir, err := getPiecesDir(repoRoot)
 	if err != nil {
 		return PieceInfo{}, fmt.Errorf("failed to get pieces directory: %w", err)
+	}
+	if opts.handover != nil {
+		state := filepath.ToSlash(projectdir.RelDir(repoRoot))
+		if strings.EqualFold(opts.handover.path, state) || strings.HasPrefix(strings.ToLower(opts.handover.path), strings.ToLower(state)+"/") {
+			return PieceInfo{}, fmt.Errorf("handover_path must be outside the mp state directory %s", state)
+		}
 	}
 	h.ensureStateExcluded(ctx, repoRoot)
 
@@ -216,6 +242,12 @@ func (h *Handler) CreatePiece(ctx context.Context, pieceName string, opts Create
 		PlacementHost:     h.hooks.placementHost,
 		Stack:             []StackEntry{{Branch: newBranch, Base: parent}},
 	}
+	if opts.handover != nil {
+		if err := h.installHandover(ctx, worktreePath, opts.handover); err != nil {
+			return PieceInfo{}, fmt.Errorf("created %s at %s but could not install handover (setup skipped): %w", pieceName, worktreePath, err)
+		}
+		pieceMetadata.HandoverPath = opts.handover.path
+	}
 	if err := WritePieceMetadata(worktreePath, pieceMetadata, h.deps.FS); err != nil {
 		// Non-fatal: log warning but continue
 		h.deps.Output.Write(core.Message{
@@ -232,6 +264,9 @@ func (h *Handler) CreatePiece(ctx context.Context, pieceName string, opts Create
 		SessionName:  sessionName,
 	}
 
+	if opts.handover != nil {
+		info.HandoverPath = filepath.Join(worktreePath, opts.handover.path)
+	}
 	// Run on-piece-create hook
 	hookCtx := HookContext{
 		PieceName:    pieceName,
@@ -259,7 +294,7 @@ func (h *Handler) CreatePiece(ctx context.Context, pieceName string, opts Create
 
 	h.deps.Output.Write(core.Message{
 		Type:    core.MsgSuccess,
-		Content: fmt.Sprintf("Created piece: %s at %s", pieceName, worktreePath),
+		Content: fmt.Sprintf("Created piece %s from %s at %s", pieceName, parent, worktreePath),
 		Data:    info,
 	})
 
@@ -655,6 +690,7 @@ func (h *Handler) GetPieceHierarchyStatus(ctx context.Context, workDir, mainBran
 		metadata = &defaultMeta
 	}
 	result.Parent = metadata.Parent
+	result.HandoverPath = h.findHandover(ctx, status.WorktreePath, metadata.HandoverPath)
 
 	// Get children
 	children, err := GetPieceChildren(status.PieceName, piecesDir, h.deps.FS)
