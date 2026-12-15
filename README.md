@@ -25,7 +25,7 @@ eval "$(mp shell-init zsh)"                 # add to ~/.zshrc: mp moves your she
 cd path/to/your/repo
 mp init                        # first run: pick a multiplexer (none), then project name + Git forge
 
-mp create --name add-login     # new branch + worktree; your shell is now in it
+mp create --name add-login     # choose Switch to add-login in a plain terminal
 # ... do the thing, commit ...
 mp merge --local               # in a repo that allows local merges
 mp done                        # remove the worktree, back to the main repo
@@ -72,6 +72,7 @@ Everything beyond the workflow is opt-in: `mp open` for your editor, `mp shell-i
 - [Workflow guide](docs/workflow.md) — the lifecycle, stacking, hooks and recipes
 - [Commands reference](docs/commands.md) — flags, example inputs
 - [Integrations](docs/integrations.md) — editors, shells, multiplexers, coding agents
+- [Desk](docs/desk.md) — delegate tasks and work through agents waiting on you with `/unstick`
 - [Remote development](docs/remote-development.md) — drive a project on another machine over ssh, or place single pieces on a box (`mp create --remote`)
 - [Architecture](docs/architecture.md) — how it's built
 - [Self-hosting](docs/self-hosting.md) — run the server on your own infra via Helm

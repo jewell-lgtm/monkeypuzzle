@@ -9,7 +9,11 @@ One agent runs Desk. It delegates tasks, tracks active pieces and passes message
 
 ## Set up Desk
 
-From an [initialised repository](/docs/getting-started/), enable the plugin and install both skills for the project.
+Install the [Homebrew package or release archive](/docs/getting-started/#installation).
+Keep `mp-desk` beside `mp` or on your PATH. If you installed only the CLI
+with `go install`, use `make install` from a source checkout to get both binaries.
+
+In an initialised repository, enable Desk and install both skills for the project.
 
 ```sh
 mp plugin enable desk

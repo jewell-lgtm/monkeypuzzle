@@ -54,7 +54,7 @@ go build -o mp ./apps/mp
 
 **Prerequisites:**
 
-- Go 1.24+ (see `go.mod` for exact version)
+- Go 1.26+ (see `go.mod` for exact version)
 - git (for the piece commands)
 - tmux (for the piece commands)
 - `gh` for GitHub or `glab` for GitLab when testing Git forge commands

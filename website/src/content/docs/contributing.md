@@ -13,7 +13,7 @@ Describe the problem, what you expected to happen and how your fix works. A link
 
 ### Prerequisites
 
-- Go 1.24+ (use [mise](https://mise.jdx.dev/) for version management)
+- Go 1.26+ (use [mise](https://mise.jdx.dev/) for version management)
 - Git
 - tmux (optional; some integration tests skip without it)
 - `gh` for GitHub or `glab` for GitLab when working with a Git forge

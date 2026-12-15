@@ -8,7 +8,7 @@ label: "Getting started"
 ## Prerequisites
 
 - **Git**
-- **Go 1.24+**, only if you build from source
+- **Go 1.26+**, only if you build from source
 
 A multiplexer (tmux, zellij, cmux, herdr) is optional; see
 [Integrations](/docs/integrations/#multiplexers). If you want each piece to get
@@ -24,7 +24,11 @@ its own workspace with agent status tracked per pane, start with
 brew install jewell-lgtm/tap/monkeypuzzle
 ```
 
-### Via go install
+Homebrew and the [release archives](https://github.com/jewell-lgtm/monkeypuzzle/releases)
+include `mp`, `mp-mcp` and `mp-desk`. To coordinate agents, follow the
+[Desk setup guide](/docs/desk/#set-up-desk).
+
+### CLI only via go install
 
 ```bash
 go install github.com/jewell-lgtm/monkeypuzzle/apps/mp@latest
@@ -35,8 +39,8 @@ go install github.com/jewell-lgtm/monkeypuzzle/apps/mp@latest
 ```bash
 git clone https://github.com/jewell-lgtm/monkeypuzzle.git
 cd monkeypuzzle
-make build                  # → bin/mp
-sudo mv bin/mp /usr/local/bin/   # or add bin/ to PATH
+make install                # installs mp, mp-mcp and mp-desk in ~/.local/bin
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## Set up your shell
