@@ -37,7 +37,8 @@ type PieceStatus struct {
 	// WorktreePath is the path to the worktree, only set when InPiece is true
 	WorktreePath string `json:"worktree_path,omitempty"`
 	// RepoRoot is the path to the main repository root
-	RepoRoot string `json:"repo_root,omitempty"`
+	RepoRoot   string         `json:"repo_root,omitempty"`
+	NeedsHuman *HumanQuestion `json:"needs_human,omitempty"`
 }
 
 // PieceHierarchyStatus extends PieceStatus with hierarchy information.
@@ -74,6 +75,7 @@ type PieceListItem struct {
 	AgentStatus string `json:"agent_status,omitempty"`
 	// AgentCounts is the per-status agent count behind the aggregate.
 	AgentCounts map[string]int `json:"agent_counts,omitempty"`
+	NeedsHuman  *HumanQuestion `json:"needs_human,omitempty"`
 	// Host is the box a placed piece lives on (`mp create --remote`); empty
 	// for local pieces. When set, WorktreePath is a path on that box.
 	Host string `json:"host,omitempty"`

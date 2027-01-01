@@ -686,6 +686,32 @@ Pieces placed on a box (`mp create --remote`, see [Remote development](/docs/rem
 
 ---
 
+## mp ask
+
+Record a question for the human on the current piece. Use `--piece` to select
+another piece in the project. A new question replaces the previous one.
+`mp done` and `mp abandon` remove the question with the worktree.
+
+```bash
+mp ask "Which API should I use?"
+mp ask --piece fix-auth --show --json
+mp ask --clear
+echo '{"piece":"fix-auth","question":"Which API should I use?"}' | mp ask
+```
+
+Provide a question, `--show`, or `--clear`. Stdin JSON accepts `question`,
+`piece`, `show`, and `clear`. The command's JSON result contains
+`needs_human` with `question` and `asked_at` (UTC), or `null` if no
+question is recorded. `mp list --json` and `mp piece show --json` expose
+the same object when present.
+
+For placed pieces, `mp ask --piece <name>` and `mp piece show <name> --json`
+read or update state on the box. To list live questions on the box, run
+`mp --host <box> --dir <project-path> list --json`. A controller's list
+contains placement links only.
+
+---
+
 ## mp update
 
 Merge main branch into current piece.

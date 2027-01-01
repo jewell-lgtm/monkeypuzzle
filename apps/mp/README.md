@@ -15,6 +15,12 @@ The formal noun surface (`branch`, `worktree`, `piece`, `stack`, and
 their plural aliases) and the workflows composed from it are specified in
 [Atoms and workflows](../../docs/atoms.md).
 
+`mp ask "Which option should I use?"` records a question for the human on
+the current piece. Use `--piece` to select a piece, `--show` to read the
+question, and `--clear` to remove it. Automation can pipe JSON into
+`mp ask` and read `needs_human` from `mp list --json` or
+`mp piece show --json`. [Command reference](../../docs/commands.md#mp-ask)
+
 `mp tracking report|list|identity` provides explicit, opt-in progress tracking
 through mp-server; `mp settle` removes a published piece from that registry
 without touching its local workflow. Normal commands remain independent of the server. See

@@ -3,6 +3,7 @@ package piece_test
 import (
 	"encoding/json"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/jewell-lgtm/monkeypuzzle/internal/adapters"
@@ -38,6 +39,82 @@ func TestWriteAndReadPieceMetadata(t *testing.T) {
 	}
 	if readMetadata.CreatedFromBranch != "parent-piece-branch" {
 		t.Errorf("expected CreatedFromBranch 'parent-piece-branch', got %q", readMetadata.CreatedFromBranch)
+	}
+}
+
+func TestUpdateHumanQuestion(t *testing.T) {
+	fs := adapters.NewMemoryFS()
+	const worktree = "/workdir"
+	if err := piece.WritePieceMetadata(worktree, piece.PieceMetadata{ID: "existing", Parent: "parent"}, fs); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, question := range []string{"Which option?", "Which other option?", "", ""} {
+		updated, err := piece.UpdateHumanQuestion(worktree, fs, question)
+		if err != nil {
+			t.Fatal(err)
+		}
+		meta, err := piece.ReadPieceMetadata(worktree, fs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if meta.ID != "existing" || meta.Parent != "parent" {
+			t.Fatalf("question update changed piece identity or parent: %+v", meta)
+		}
+		if question == "" {
+			if updated != nil || meta.NeedsHuman != nil {
+				t.Fatalf("clear returned %+v and stored %+v", updated, meta.NeedsHuman)
+			}
+		} else if updated == nil || updated.Question != question || updated.AskedAt.IsZero() ||
+			meta.NeedsHuman == nil || *meta.NeedsHuman != *updated {
+			t.Fatalf("update returned %+v and stored %+v", updated, meta.NeedsHuman)
+		}
+	}
+
+	data, err := fs.ReadFile(filepath.Join(worktree, ".monkeypuzzle", "piece-metadata.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := fields["needs_human"]; exists {
+		t.Fatalf("cleared question still in JSON: %s", data)
+	}
+}
+
+func TestUpdatePieceMetadata_ConcurrentWritersKeepEachOthersFields(t *testing.T) {
+	fs := adapters.NewOSFS("")
+	worktree := t.TempDir()
+	const layers = 20
+	errs := make(chan error, layers+2)
+	var wg sync.WaitGroup
+	for range layers {
+		wg.Go(func() {
+			errs <- piece.UpdatePieceMetadata(worktree, fs, func(meta *piece.PieceMetadata) {
+				meta.Stack = append(meta.Stack, piece.StackEntry{Branch: "layer"})
+			})
+		})
+	}
+	wg.Go(func() { errs <- piece.MarkPieceMerged(worktree, fs) })
+	wg.Go(func() {
+		_, err := piece.UpdateHumanQuestion(worktree, fs, "Which option?")
+		errs <- err
+	})
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	meta, err := piece.ReadPieceMetadata(worktree, fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(meta.Stack) != layers || !meta.Merged || meta.NeedsHuman == nil {
+		t.Fatalf("concurrent updates lost a write: %+v", meta)
 	}
 }
 

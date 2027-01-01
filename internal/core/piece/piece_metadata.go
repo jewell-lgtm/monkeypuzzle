@@ -50,6 +50,12 @@ type StackEntry struct {
 	Status   string `json:"status,omitempty"`
 }
 
+// HumanQuestion is the decision currently requested for a piece.
+type HumanQuestion struct {
+	Question string    `json:"question"`
+	AskedAt  time.Time `json:"asked_at"`
+}
+
 // AggregateAgents collapses a piece's agents to one status by severity:
 // blocked > working > done > idle. Empty map returns "".
 func AggregateAgents(agents map[string]AgentRecord) string {
@@ -119,7 +125,8 @@ type PieceMetadata struct {
 	Stack []StackEntry `json:"stack,omitempty"`
 	// Agents tracks agent processes running in this piece's worktree, keyed by
 	// agent id. Maintained by `mp agent report`; reaped lazily on write.
-	Agents map[string]AgentRecord `json:"agents,omitempty"`
+	Agents     map[string]AgentRecord `json:"agents,omitempty"`
+	NeedsHuman *HumanQuestion         `json:"needs_human,omitempty"`
 	// PlacementHost is the box name the controller placed this piece under
 	// (`mp create --remote=<box>`), written by the box-side create from the
 	// MP_PLACEMENT_HOST the proxy exported. Hooks in this worktree read it
@@ -131,15 +138,9 @@ type PieceMetadata struct {
 // cleanup/done recognise it as merged regardless of squash topology. Reads,
 // flips the flag, and writes back, preserving all other fields.
 func MarkPieceMerged(worktreePath string, fs core.FS) error {
-	metadata, err := ReadPieceMetadata(worktreePath, fs)
-	if err != nil {
-		return err
-	}
-	if metadata.Merged {
-		return nil
-	}
-	metadata.Merged = true
-	return WritePieceMetadata(worktreePath, *metadata, fs)
+	return UpdatePieceMetadata(worktreePath, fs, func(metadata *PieceMetadata) {
+		metadata.Merged = true
+	})
 }
 
 // NewPieceID mints a piece identifier. rand.Text() is the same source the
@@ -239,6 +240,50 @@ func LockPieceMetadata(worktreePath string, fs core.FS) (func(), error) {
 		return nil, err
 	}
 	return locker.LockFile(filepath.Join(mpDir, pieceMetadataFilename+".lock"))
+}
+
+// UpdatePieceMetadata applies change to the current metadata under its lock, so
+// fields written by other processes survive. change must not take the lock.
+func UpdatePieceMetadata(worktreePath string, fs core.FS, change func(*PieceMetadata)) error {
+	unlock, err := LockPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	metadata, err := ReadPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return err
+	}
+	change(metadata)
+	return WritePieceMetadata(worktreePath, *metadata, fs)
+}
+
+// UpdateHumanQuestion replaces the recorded question, or clears it when
+// question is empty. The metadata lock also protects agent reports.
+func UpdateHumanQuestion(worktreePath string, fs core.FS, question string) (*HumanQuestion, error) {
+	unlock, err := LockPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
+	meta, err := ReadPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return nil, err
+	}
+	if question == "" {
+		if meta.NeedsHuman == nil {
+			return nil, nil
+		}
+		meta.NeedsHuman = nil
+	} else {
+		meta.NeedsHuman = &HumanQuestion{Question: question, AskedAt: time.Now().UTC()}
+	}
+	if err := WritePieceMetadata(worktreePath, *meta, fs); err != nil {
+		return nil, err
+	}
+	return meta.NeedsHuman, nil
 }
 
 // GetPieceChildren returns the names of all pieces that have the given piece as their parent.
