@@ -5,6 +5,15 @@ section: "Contributing"
 label: "Code review"
 ---
 <!-- Generated from docs/reviewing.md by scripts/sync-docs.mjs — edit the source, then run `pnpm sync-docs`. -->
+## Review workflow templates
+
+- Use the [handover template](https://github.com/jewell-lgtm/monkeypuzzle/blob/main/templates/workflow/HANDOVER.template.md) to
+  record the piece's scope, constraints, and acceptance criteria.
+- Use the [review cycle prompt](https://github.com/jewell-lgtm/monkeypuzzle/blob/main/templates/workflow/review-cycle.md) to have
+  one agent review the piece, make fixes, run checks, and write a verdict.
+- Use the [review guide template](https://github.com/jewell-lgtm/monkeypuzzle/blob/main/templates/workflow/REVIEW-GUIDE.template.md)
+  to prepare a single human review with a code walkthrough and manual tests.
+
 ## Philosophy
 
 Code review exists to:
