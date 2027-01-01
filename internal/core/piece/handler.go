@@ -643,8 +643,10 @@ func (h *Handler) Status(ctx context.Context, workDir string) (PieceStatus, erro
 	// Read-only: minting an id here would dirty the worktree, which is enough
 	// to make `mp cleanup` refuse the piece. Use EnsurePieceID explicitly.
 	pieceID := ""
+	var needsHuman *HumanQuestion
 	if metadata, err := ReadPieceMetadata(worktreePath, h.deps.FS); err == nil {
 		pieceID = metadata.ID
+		needsHuman = metadata.NeedsHuman
 	}
 
 	return PieceStatus{
@@ -653,6 +655,7 @@ func (h *Handler) Status(ctx context.Context, workDir string) (PieceStatus, erro
 		PieceName:    pieceName,
 		WorktreePath: worktreePath,
 		RepoRoot:     repoRoot,
+		NeedsHuman:   needsHuman,
 	}, nil
 }
 
@@ -2487,9 +2490,11 @@ func (h *Handler) ListPieces(ctx context.Context, repoRoot string) ([]PieceListI
 		pieceID := ""
 		branch := branchByPath[canonicalWorktreePath(worktreePath)]
 		var agentCounts map[string]int
+		var needsHuman *HumanQuestion
 		if metadata, err := ReadPieceMetadata(worktreePath, h.deps.FS); err == nil {
 			parent = metadata.Parent
 			pieceID = metadata.ID
+			needsHuman = metadata.NeedsHuman
 			live := LiveAgents(metadata.Agents)
 			agentStatus = AggregateAgents(live)
 			agentCounts = CountAgents(live)
@@ -2511,6 +2516,7 @@ func (h *Handler) ListPieces(ctx context.Context, repoRoot string) ([]PieceListI
 			Parent:       parent,
 			AgentStatus:  agentStatus,
 			AgentCounts:  agentCounts,
+			NeedsHuman:   needsHuman,
 		})
 	}
 

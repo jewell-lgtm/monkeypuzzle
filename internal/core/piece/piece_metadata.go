@@ -50,6 +50,12 @@ type StackEntry struct {
 	Status   string `json:"status,omitempty"`
 }
 
+// HumanQuestion is the decision currently requested for a piece.
+type HumanQuestion struct {
+	Question string    `json:"question"`
+	AskedAt  time.Time `json:"asked_at"`
+}
+
 // AggregateAgents collapses a piece's agents to one status by severity:
 // blocked > working > done > idle. Empty map returns "".
 func AggregateAgents(agents map[string]AgentRecord) string {
@@ -119,7 +125,8 @@ type PieceMetadata struct {
 	Stack []StackEntry `json:"stack,omitempty"`
 	// Agents tracks agent processes running in this piece's worktree, keyed by
 	// agent id. Maintained by `mp agent report`; reaped lazily on write.
-	Agents map[string]AgentRecord `json:"agents,omitempty"`
+	Agents     map[string]AgentRecord `json:"agents,omitempty"`
+	NeedsHuman *HumanQuestion         `json:"needs_human,omitempty"`
 	// PlacementHost is the box name the controller placed this piece under
 	// (`mp create --remote=<box>`), written by the box-side create from the
 	// MP_PLACEMENT_HOST the proxy exported. Hooks in this worktree read it
@@ -239,6 +246,33 @@ func LockPieceMetadata(worktreePath string, fs core.FS) (func(), error) {
 		return nil, err
 	}
 	return locker.LockFile(filepath.Join(mpDir, pieceMetadataFilename+".lock"))
+}
+
+// UpdateHumanQuestion replaces the recorded question, or clears it when
+// question is empty. The metadata lock also protects agent reports.
+func UpdateHumanQuestion(worktreePath string, fs core.FS, question string) (*HumanQuestion, error) {
+	unlock, err := LockPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
+	meta, err := ReadPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return nil, err
+	}
+	if question == "" {
+		if meta.NeedsHuman == nil {
+			return nil, nil
+		}
+		meta.NeedsHuman = nil
+	} else {
+		meta.NeedsHuman = &HumanQuestion{Question: question, AskedAt: time.Now().UTC()}
+	}
+	if err := WritePieceMetadata(worktreePath, *meta, fs); err != nil {
+		return nil, err
+	}
+	return meta.NeedsHuman, nil
 }
 
 // GetPieceChildren returns the names of all pieces that have the given piece as their parent.

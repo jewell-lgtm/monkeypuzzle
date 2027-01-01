@@ -41,6 +41,48 @@ func TestWriteAndReadPieceMetadata(t *testing.T) {
 	}
 }
 
+func TestUpdateHumanQuestion(t *testing.T) {
+	fs := adapters.NewMemoryFS()
+	const worktree = "/workdir"
+	if err := piece.WritePieceMetadata(worktree, piece.PieceMetadata{ID: "existing", Parent: "parent"}, fs); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, question := range []string{"Which option?", "Which other option?", "", ""} {
+		updated, err := piece.UpdateHumanQuestion(worktree, fs, question)
+		if err != nil {
+			t.Fatal(err)
+		}
+		meta, err := piece.ReadPieceMetadata(worktree, fs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if meta.ID != "existing" || meta.Parent != "parent" {
+			t.Fatalf("question update changed piece identity or parent: %+v", meta)
+		}
+		if question == "" {
+			if updated != nil || meta.NeedsHuman != nil {
+				t.Fatalf("clear returned %+v and stored %+v", updated, meta.NeedsHuman)
+			}
+		} else if updated == nil || updated.Question != question || updated.AskedAt.IsZero() ||
+			meta.NeedsHuman == nil || *meta.NeedsHuman != *updated {
+			t.Fatalf("update returned %+v and stored %+v", updated, meta.NeedsHuman)
+		}
+	}
+
+	data, err := fs.ReadFile(filepath.Join(worktree, ".monkeypuzzle", "piece-metadata.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := fields["needs_human"]; exists {
+		t.Fatalf("cleared question still in JSON: %s", data)
+	}
+}
+
 func TestReadPieceMetadata_FileNotFound_ReturnsDefault(t *testing.T) {
 	fs := adapters.NewMemoryFS()
 	worktreePath := "/workdir"
