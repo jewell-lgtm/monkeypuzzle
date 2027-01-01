@@ -82,9 +82,10 @@ func TestWeb_Smoke(t *testing.T) {
 // dashboard is told the first-login sync trigger failed.
 func TestDashboard_SyncErrorBanner(t *testing.T) {
 	const marker = "start syncing your repositories"
+	h := NewHandler(Deps{})
 
 	var withErr strings.Builder
-	if err := dashboardPage(true).Render(&withErr); err != nil {
+	if err := h.dashboardPage(true).Render(&withErr); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(withErr.String(), marker) {
@@ -92,11 +93,42 @@ func TestDashboard_SyncErrorBanner(t *testing.T) {
 	}
 
 	var noErr strings.Builder
-	if err := dashboardPage(false).Render(&noErr); err != nil {
+	if err := h.dashboardPage(false).Render(&noErr); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(noErr.String(), marker) {
 		t.Fatalf("sync_error banner present when syncError=false: %s", noErr.String())
+	}
+}
+
+func TestLoginPage_Analytics(t *testing.T) {
+	const sanitizer = `src="/static/analytics.js"`
+	const scriptURL = "https://analytics.example.com/script.js"
+	const websiteID = "self-hosted-site"
+
+	h := NewHandler(Deps{})
+	var disabled strings.Builder
+	if err := h.loginPage().Render(&disabled); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(disabled.String(), sanitizer) || strings.Contains(disabled.String(), "data-before-send") {
+		t.Fatal("analytics scripts rendered with no configuration")
+	}
+
+	h = NewHandler(Deps{AnalyticsScriptURL: scriptURL, AnalyticsWebsiteID: websiteID})
+	var enabled strings.Builder
+	if err := h.loginPage().Render(&enabled); err != nil {
+		t.Fatal(err)
+	}
+	html := enabled.String()
+	sanitizerIndex := strings.Index(html, sanitizer)
+	scriptIndex := strings.Index(html, `src="`+scriptURL+`"`)
+	if sanitizerIndex < 0 || scriptIndex <= sanitizerIndex {
+		t.Fatal("sanitizer must load before the configured analytics script")
+	}
+	if !strings.Contains(html, `data-website-id="`+websiteID+`"`) ||
+		!strings.Contains(html, `data-before-send="sanitizeAnalytics"`) {
+		t.Fatal("analytics script is missing the configured site ID or sanitizer hook")
 	}
 }
 

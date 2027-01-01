@@ -23,7 +23,7 @@ const (
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	provider := r.URL.Query().Get("provider")
 	if provider == "" {
-		h.render(w, loginPage())
+		h.render(w, h.loginPage())
 		return
 	}
 	login, ok := h.deps.Logins[provider]
@@ -136,11 +136,11 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to load pieces", http.StatusInternalServerError)
 		return
 	}
-	h.render(w, registryPage(items, h.deps.Service.PRSyncEnabled(), r.URL.Query()))
+	h.render(w, h.registryPage(items, h.deps.Service.PRSyncEnabled(), r.URL.Query()))
 }
 
 func (h *Handler) repositories(w http.ResponseWriter, r *http.Request) {
-	h.render(w, dashboardPage(r.URL.Query().Get("sync_error") != ""))
+	h.render(w, h.dashboardPage(r.URL.Query().Get("sync_error") != ""))
 }
 
 // partialRepos returns just the repo-list HTML fragment from the cache.
@@ -170,7 +170,7 @@ func (h *Handler) repoPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to load stacks", http.StatusInternalServerError)
 		return
 	}
-	h.render(w, repoPageView(rs.Repo, rs.Stacks))
+	h.render(w, h.repoPageView(rs.Repo, rs.Stacks))
 }
 
 // startSync triggers a refresh; the UI polls /sync/status.

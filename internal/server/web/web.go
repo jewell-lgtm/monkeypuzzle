@@ -25,13 +25,15 @@ var staticFS embed.FS
 
 // Deps bundles the web handler's dependencies.
 type Deps struct {
-	Service       *service.Service
-	Store         store.Store
-	Logins        map[string]identity.Provider // pluggable login per provider (?provider=)
-	Forge         forge.Registry               // derive the forge profile from the token
-	Session       session.Codec
-	Cipher        crypto.TokenCipher
-	SecureCookies bool // set the Secure flag on cookies (true behind HTTPS)
+	Service            *service.Service
+	Store              store.Store
+	Logins             map[string]identity.Provider // pluggable login per provider (?provider=)
+	Forge              forge.Registry               // derive the forge profile from the token
+	Session            session.Codec
+	Cipher             crypto.TokenCipher
+	SecureCookies      bool   // set the Secure flag on cookies (true behind HTTPS)
+	AnalyticsScriptURL string // empty disables analytics
+	AnalyticsWebsiteID string
 }
 
 // Handler serves the HTML UI (views are gomponents, in views.go).

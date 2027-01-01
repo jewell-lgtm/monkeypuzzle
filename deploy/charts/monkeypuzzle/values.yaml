@@ -20,6 +20,11 @@ publicBaseURL: ""
 # The chart fails the install if this is true but publicBaseURL is not https://.
 secureCookies: true
 
+# Umami analytics for the dashboard. Off while scriptURL is empty.
+analytics:
+  scriptURL: ""            # e.g. https://analytics.example.com/script.js
+  websiteID: ""            # site ID from your Umami instance
+
 # WorkOS / AuthKit credentials (https://dashboard.workos.com). Required.
 #   - AuthKit with a GitHub OAuth connection, "Return GitHub OAuth tokens" ON.
 #   - A Resource Indicator matching publicBaseURL; Dynamic Client Registration on.

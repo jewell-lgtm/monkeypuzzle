@@ -23,6 +23,12 @@ Docker Compose defaults to server + Postgres. Enable PR monitoring with
 Helm defaults likewise omit the worker and Temporal; opt in with
 `prSync.enabled=true` and either `temporal.enabled=true` or an external Temporal.
 
+Dashboard analytics are off by default. To enable them, set
+`ANALYTICS_SCRIPT_URL` to the URL of your analytics script and
+`ANALYTICS_WEBSITE_ID` to the site ID from your Umami instance. The dashboard
+loads its URL sanitizer before the configured script. With Helm, set
+`analytics.scriptURL` and `analytics.websiteID` instead.
+
 Source-available under **FSL-1.1-MIT** (see [LICENSE](./LICENSE)) — not the
 repo's default MIT. Build with `make build-server` (→ `bin/mp-server`) or the
 [Dockerfile](./Dockerfile).
