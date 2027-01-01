@@ -11,7 +11,7 @@ import (
 	. "maragu.dev/gomponents/html" //nolint:staticcheck // gomponents views use dot imports throughout this package
 )
 
-func registryPage(items []tracking.Item, prEnabled bool, query url.Values) g.Node {
+func (h *Handler) registryPage(items []tracking.Item, prEnabled bool, query url.Values) g.Node {
 	projects, machines := map[string]string{}, map[string]string{}
 	visible := []tracking.Item{}
 	for _, item := range items {
@@ -31,7 +31,7 @@ func registryPage(items []tracking.Item, prEnabled bool, query url.Values) g.Nod
 		visible = append(visible, item)
 	}
 	states := map[string]string{"todo": "To do", "working": "Working", "blocked": "Blocked", "review": "Review", "done": "Done"}
-	return page("Piece registry · Monkeypuzzle", navBar(),
+	return h.page("Piece registry · Monkeypuzzle", navBar(),
 		Main(Class("registry"),
 			Div(Class("bar"), H1(g.Text("Your pieces")), A(Href("/"), g.Text("Refresh"))),
 			P(Class("muted"), g.Text("Your private registry across machines and projects. Only pieces you explicitly publish appear here.")),

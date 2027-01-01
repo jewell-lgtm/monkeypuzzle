@@ -11,6 +11,8 @@ import (
 type Config struct {
 	Port               string
 	PublicBaseURL      string // e.g. http://localhost:8080 (OAuth redirect + MCP resource)
+	AnalyticsScriptURL string
+	AnalyticsWebsiteID string
 	DatabaseURL        string
 	TemporalHostPort   string
 	PRSyncEnabled      bool // optional forge monitoring; registry does not need Temporal
@@ -41,17 +43,19 @@ func (c Config) GitLabEnabled() bool {
 // LoadConfig reads the environment and fails loudly on any missing/invalid value.
 func LoadConfig() (Config, error) {
 	cfg := Config{
-		Port:             envOr("PORT", "8080"),
-		PublicBaseURL:    os.Getenv("PUBLIC_BASE_URL"),
-		DatabaseURL:      os.Getenv("DATABASE_URL"),
-		TemporalHostPort: envOr("TEMPORAL_HOSTPORT", "localhost:7233"),
-		PRSyncEnabled:    os.Getenv("PR_SYNC_ENABLED") == "true",
-		WorkOSAPIKey:     os.Getenv("WORKOS_API_KEY"),
-		WorkOSClientID:   os.Getenv("WORKOS_CLIENT_ID"),
-		AuthKitDomain:    os.Getenv("AUTHKIT_DOMAIN"),
-		SecureCookies:    os.Getenv("SECURE_COOKIES") == "true",
-		UseMpCLI:         os.Getenv("USE_MP_CLI") == "true",
-		MpBin:            os.Getenv("MP_BIN"),
+		Port:               envOr("PORT", "8080"),
+		PublicBaseURL:      os.Getenv("PUBLIC_BASE_URL"),
+		AnalyticsScriptURL: os.Getenv("ANALYTICS_SCRIPT_URL"),
+		AnalyticsWebsiteID: os.Getenv("ANALYTICS_WEBSITE_ID"),
+		DatabaseURL:        os.Getenv("DATABASE_URL"),
+		TemporalHostPort:   envOr("TEMPORAL_HOSTPORT", "localhost:7233"),
+		PRSyncEnabled:      os.Getenv("PR_SYNC_ENABLED") == "true",
+		WorkOSAPIKey:       os.Getenv("WORKOS_API_KEY"),
+		WorkOSClientID:     os.Getenv("WORKOS_CLIENT_ID"),
+		AuthKitDomain:      os.Getenv("AUTHKIT_DOMAIN"),
+		SecureCookies:      os.Getenv("SECURE_COOKIES") == "true",
+		UseMpCLI:           os.Getenv("USE_MP_CLI") == "true",
+		MpBin:              os.Getenv("MP_BIN"),
 
 		GitLabBaseURL:           envOr("GITLAB_BASE_URL", "https://gitlab.com"),
 		GitLabOAuthClientID:     os.Getenv("GITLAB_OAUTH_CLIENT_ID"),

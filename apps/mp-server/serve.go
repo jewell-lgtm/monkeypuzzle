@@ -97,13 +97,15 @@ func runServe() error {
 	}
 
 	webHandler := web.NewHandler(web.Deps{
-		Service:       svc,
-		Store:         st,
-		Logins:        logins,
-		Forge:         forgeRegistry,
-		Session:       session.NewSecureCookieCodec(cfg.SessionSecret),
-		Cipher:        cipher,
-		SecureCookies: cfg.SecureCookies,
+		Service:            svc,
+		Store:              st,
+		Logins:             logins,
+		Forge:              forgeRegistry,
+		Session:            session.NewSecureCookieCodec(cfg.SessionSecret),
+		Cipher:             cipher,
+		SecureCookies:      cfg.SecureCookies,
+		AnalyticsScriptURL: cfg.AnalyticsScriptURL,
+		AnalyticsWebsiteID: cfg.AnalyticsWebsiteID,
 	})
 
 	// MCP resource server: validate WorkOS tokens against AuthKit's JWKS, bind

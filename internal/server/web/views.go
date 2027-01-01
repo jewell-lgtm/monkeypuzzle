@@ -15,23 +15,27 @@ import (
 
 // page wraps body content in a full HTML document; the head loads the stylesheet
 // and AlpineJS.
-func page(title string, body ...g.Node) g.Node {
-	return c.HTML5(c.HTML5Props{
-		Title:    title,
-		Language: "en",
-		Head: g.Group{
-			Link(Rel("stylesheet"), Href("/static/app.css")),
-			Script(Src("/static/alpine.min.js"), Defer()),
+func (h *Handler) page(title string, body ...g.Node) g.Node {
+	head := g.Group{
+		Link(Rel("stylesheet"), Href("/static/app.css")),
+		Script(Src("/static/alpine.min.js"), Defer()),
+	}
+	if h.deps.AnalyticsScriptURL != "" {
+		head = append(head,
 			Script(Src("/static/analytics.js"), Defer()),
-			Script(Src("https://analytics.wire.mattjewell.co.uk/script.js"), Defer(),
-				g.Attr("data-website-id", "6d751252-3af7-4fee-9e74-152a8d2704a4"),
-				g.Attr("data-domains", "monkeypuzzle.app"),
+			Script(Src(h.deps.AnalyticsScriptURL), Defer(),
+				g.If(h.deps.AnalyticsWebsiteID != "", g.Attr("data-website-id", h.deps.AnalyticsWebsiteID)),
 				g.Attr("data-before-send", "sanitizeAnalytics"),
 				g.Attr("data-exclude-search", "true"),
 				g.Attr("data-exclude-hash", "true"),
 				g.Attr("data-do-not-track", "true")),
-		},
-		Body: g.Group(body),
+		)
+	}
+	return c.HTML5(c.HTML5Props{
+		Title:    title,
+		Language: "en",
+		Head:     head,
+		Body:     g.Group(body),
 	})
 }
 
@@ -46,8 +50,8 @@ func navBar() g.Node {
 
 // loginPage offers a provider choice. Each link starts that provider's OAuth
 // flow (GitHub via WorkOS, GitLab direct).
-func loginPage() g.Node {
-	return page("Sign in · Monkey Puzzle",
+func (h *Handler) loginPage() g.Node {
+	return h.page("Sign in · Monkey Puzzle",
 		Main(Class("login"),
 			H1(g.Text("🐒 Monkey Puzzle")),
 			P(Class("muted"), g.Text("Sign in to your piece registry across machines and projects.")),
@@ -60,8 +64,8 @@ func loginPage() g.Node {
 // dashboardPage renders the shell instantly; AlpineJS hydrates the repo list
 // from /partials/repos (fast TTFB) and polls while a first sync runs. syncError
 // shows a non-fatal banner when the first-login sync trigger failed.
-func dashboardPage(syncError bool) g.Node {
-	return page("Monkey Puzzle",
+func (h *Handler) dashboardPage(syncError bool) g.Node {
+	return h.page("Monkey Puzzle",
 		navBar(),
 		g.If(syncError, Div(Class("notice"),
 			g.Text("We couldn't start syncing your repositories just now — try \"Sync now\" in a moment."),
@@ -128,7 +132,7 @@ func reposFragment(repos []store.Repo, syncing bool) g.Node {
 }
 
 // repoPageView renders a repo's PR stacks as nested trees.
-func repoPageView(repo store.Repo, stacks []stackgraph.Stack) g.Node {
+func (h *Handler) repoPageView(repo store.Repo, stacks []stackgraph.Stack) g.Node {
 	var content g.Node
 	if len(stacks) == 0 {
 		content = P(Class("muted"), g.Text("No open pull-request stacks."))
@@ -137,7 +141,7 @@ func repoPageView(repo store.Repo, stacks []stackgraph.Stack) g.Node {
 			return Section(Class("stack"), Ol(Class("stack-tree"), stackNode(s.Root)))
 		})
 	}
-	return page(repo.Owner+"/"+repo.Name,
+	return h.page(repo.Owner+"/"+repo.Name,
 		navBar(),
 		Main(
 			P(A(Href("/repositories"), g.Text("← PR monitoring"))),
