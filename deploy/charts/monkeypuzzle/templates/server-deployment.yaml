@@ -43,6 +43,12 @@ spec:
               containerPort: 8080
           env:
             {{- include "monkeypuzzle.env" . | nindent 12 }}
+            {{- if .Values.analytics.scriptURL }}
+            - name: ANALYTICS_SCRIPT_URL
+              value: {{ .Values.analytics.scriptURL | quote }}
+            - name: ANALYTICS_WEBSITE_ID
+              value: {{ .Values.analytics.websiteID | quote }}
+            {{- end }}
           {{- if .Values.server.startupProbe.enabled }}
           startupProbe:
             tcpSocket:

@@ -182,6 +182,20 @@ state is lost on restart). Sync workflows are idempotent re-syncs, so a restart
 only triggers a re-sync — but it is **not** a production Temporal. App data (pieces, accounts, repos, PRs, encrypted tokens) lives in
 Postgres, so persist *that* (the bundled Postgres uses a PVC by default).
 
+### Analytics
+
+The dashboard loads no analytics by default. To use your own
+[Umami](https://umami.is) instance, add its script URL and site ID:
+
+```yaml
+analytics:
+  scriptURL: https://analytics.example.com/script.js
+  websiteID: <your Umami site ID>
+```
+
+Outside Helm, set `ANALYTICS_SCRIPT_URL` and `ANALYTICS_WEBSITE_ID`. Repository
+names, page titles and query strings are removed before anything is sent.
+
 ## Upgrading
 
 Chart 0.2.0 makes the registry primary and disables PR monitoring by default.
