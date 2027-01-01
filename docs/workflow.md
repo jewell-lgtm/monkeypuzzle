@@ -70,6 +70,10 @@ Piece basics always available to every hook: `MP_PIECE_NAME`, `MP_WORKTREE_PATH`
 
 ## Handovers
 
+Use the [handover template](../templates/workflow/HANDOVER.template.md) to
+describe the work, its constraints, and how to verify it. For review prompts,
+see [Review workflow templates](reviewing.md#review-workflow-templates).
+
 Keep the brief with the work. Every agent that starts in the piece can find
 the same notes, even when you change editors or start a fresh session.
 Install or refresh the [mp skill](commands.md#mp-skill) with `mp skill create`

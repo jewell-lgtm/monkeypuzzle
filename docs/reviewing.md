@@ -1,5 +1,14 @@
 # Code Review Guide
 
+## Review workflow templates
+
+- Use the [handover template](../templates/workflow/HANDOVER.template.md) to
+  record the piece's scope, constraints, and acceptance criteria.
+- Use the [review cycle prompt](../templates/workflow/review-cycle.md) to have
+  one agent review the piece, make fixes, run checks, and write a verdict.
+- Use the [review guide template](../templates/workflow/REVIEW-GUIDE.template.md)
+  to prepare a single human review with a code walkthrough and manual tests.
+
 ## Philosophy
 
 Code review exists to:
