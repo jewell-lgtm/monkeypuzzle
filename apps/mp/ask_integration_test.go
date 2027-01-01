@@ -119,6 +119,42 @@ func TestCLI_Ask(t *testing.T) {
 	}
 }
 
+// The post-checkout hook asks while mp is between reading and writing the
+// piece's metadata, as an agent does while someone restructures its stack.
+func TestCLI_AskDuringStackChange(t *testing.T) {
+	e := setupTestEnv(t)
+	defer e.cleanup()
+	e.initGitRepo()
+	e.initProject("test")
+	work := createPiece(t, e, "waiting", "main")
+	hook := filepath.Join(strings.TrimSpace(gitOut(t, work, "rev-parse", "--path-format=absolute", "--git-common-dir")), "hooks", "post-checkout")
+	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, args := range [][]string{
+		{"stack", "append", "layer"},
+		{"branch", "delete", "layer"},
+		{"stack", "prepend", "below"},
+	} {
+		want := "asked during " + strings.Join(args, " ")
+		script := "#!/bin/sh\nunset $(git rev-parse --local-env-vars)\ncd '" + work + "' && '" + e.binPath + "' ask '" + want + "' </dev/null >/dev/null\n"
+		if err := os.WriteFile(hook, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, stderr, err := e.runInDir(work, args...); err != nil {
+			t.Fatalf("mp %v: %v\n%s", args, err, stderr)
+		}
+		if err := os.Remove(hook); err != nil {
+			t.Fatal(err)
+		}
+		stdout, stderr, err := e.runInDir(work, "ask", "--show", "--json")
+		if err != nil || !strings.Contains(stdout, want) {
+			t.Fatalf("mp %v lost the question: %v\n%s\n%s", args, err, stdout, stderr)
+		}
+	}
+}
+
 func TestCLI_AskPlaced(t *testing.T) {
 	e := placedEnv(t, "")
 	const response = `{"needs_human":{"question":"fix-auth","asked_at":"2026-01-01T00:00:00Z"}}`

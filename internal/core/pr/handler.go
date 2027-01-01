@@ -237,25 +237,22 @@ func (h *Handler) CreatePR(ctx context.Context, workDir string, input Input) (*P
 	if err := piece.WritePRMetadata(status.WorktreePath, metadata, h.deps.FS); err != nil {
 		return nil, fmt.Errorf("failed to write PR metadata: %w", err)
 	}
-	if pieceMetadata, err := piece.ReadPieceMetadata(status.WorktreePath, h.deps.FS); err == nil {
-		recorded := false
-		for i := range pieceMetadata.Stack {
-			if pieceMetadata.Stack[i].Branch == branch {
-				pieceMetadata.Stack[i].PRNumber = prResult.Number
-				pieceMetadata.Stack[i].PRURL = prResult.URL
-				pieceMetadata.Stack[i].Status = "OPEN"
-				if err := piece.WritePieceMetadata(status.WorktreePath, *pieceMetadata, h.deps.FS); err != nil {
-					return nil, fmt.Errorf("failed to record PR in piece stack: %w", err)
+	// Unreadable piece metadata does not fail a PR that already exists.
+	if _, err := piece.ReadPieceMetadata(status.WorktreePath, h.deps.FS); err == nil {
+		if err := piece.UpdatePieceMetadata(status.WorktreePath, h.deps.FS, func(meta *piece.PieceMetadata) {
+			if len(meta.Stack) == 0 {
+				meta.Stack = []piece.StackEntry{{Branch: branch, Base: input.Base}}
+			}
+			for i := range meta.Stack {
+				if meta.Stack[i].Branch == branch {
+					meta.Stack[i].PRNumber = prResult.Number
+					meta.Stack[i].PRURL = prResult.URL
+					meta.Stack[i].Status = "OPEN"
+					break
 				}
-				recorded = true
-				break
 			}
-		}
-		if !recorded && len(pieceMetadata.Stack) == 0 {
-			pieceMetadata.Stack = []piece.StackEntry{{Branch: branch, Base: input.Base, PRNumber: prResult.Number, PRURL: prResult.URL, Status: "OPEN"}}
-			if err := piece.WritePieceMetadata(status.WorktreePath, *pieceMetadata, h.deps.FS); err != nil {
-				return nil, fmt.Errorf("failed to bootstrap piece stack with PR: %w", err)
-			}
+		}); err != nil {
+			return nil, fmt.Errorf("failed to record PR in piece stack: %w", err)
 		}
 	}
 

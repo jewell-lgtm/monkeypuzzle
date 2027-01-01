@@ -585,13 +585,9 @@ func (h *Handler) CreatePieceFromPrompt(ctx context.Context, name, prompt string
 	}
 
 	// Record the prompt in piece metadata so `mp status` can surface it.
-	metadata, err := ReadPieceMetadata(info.WorktreePath, h.deps.FS)
-	if err != nil {
-		def := DefaultPieceMetadata()
-		metadata = &def
-	}
-	metadata.Prompt = prompt
-	if err := WritePieceMetadata(info.WorktreePath, *metadata, h.deps.FS); err != nil {
+	if err := UpdatePieceMetadata(info.WorktreePath, h.deps.FS, func(metadata *PieceMetadata) {
+		metadata.Prompt = prompt
+	}); err != nil {
 		h.deps.Output.Write(core.Message{
 			Type:    core.MsgWarning,
 			Content: fmt.Sprintf("Failed to record piece prompt: %v", err),
@@ -1178,12 +1174,9 @@ func (h *Handler) MergePiece(ctx context.Context, workDir string, input MergeInp
 				migrated = m
 			}
 			childPath := filepath.Join(piecesDir, child)
-			meta, err := ReadPieceMetadata(childPath, h.deps.FS)
-			if err != nil {
-				return MergeResult{}, fmt.Errorf("piece merged, but failed to read metadata for child %q: %w", child, err)
-			}
-			meta.Parent = newParent
-			if err := WritePieceMetadata(childPath, *meta, h.deps.FS); err != nil {
+			if err := UpdatePieceMetadata(childPath, h.deps.FS, func(meta *PieceMetadata) {
+				meta.Parent = newParent
+			}); err != nil {
 				return MergeResult{}, fmt.Errorf("piece merged, but failed to update metadata for child %q: %w", child, err)
 			}
 			reparented = append(reparented, migrated...)
@@ -1734,12 +1727,9 @@ func (h *Handler) ReparentChildrenOf(piecesDir, pieceName string, dryRun bool) (
 			continue
 		}
 		childPath := filepath.Join(piecesDir, child)
-		cm, err := ReadPieceMetadata(childPath, h.deps.FS)
-		if err != nil {
-			return nil, fmt.Errorf("failed to read metadata for child %q: %w", child, err)
-		}
-		cm.Parent = newParent
-		if err := WritePieceMetadata(childPath, *cm, h.deps.FS); err != nil {
+		if err := UpdatePieceMetadata(childPath, h.deps.FS, func(meta *PieceMetadata) {
+			meta.Parent = newParent
+		}); err != nil {
 			return nil, fmt.Errorf("failed to re-home child %q onto %s: %w", child, newParent, err)
 		}
 		h.deps.Output.Write(core.Message{Type: core.MsgInfo, Content: fmt.Sprintf("Re-homed %s onto %s (run 'mp stack sync' to restack it)", child, newParent)})

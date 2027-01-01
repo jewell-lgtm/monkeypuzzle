@@ -138,15 +138,9 @@ type PieceMetadata struct {
 // cleanup/done recognise it as merged regardless of squash topology. Reads,
 // flips the flag, and writes back, preserving all other fields.
 func MarkPieceMerged(worktreePath string, fs core.FS) error {
-	metadata, err := ReadPieceMetadata(worktreePath, fs)
-	if err != nil {
-		return err
-	}
-	if metadata.Merged {
-		return nil
-	}
-	metadata.Merged = true
-	return WritePieceMetadata(worktreePath, *metadata, fs)
+	return UpdatePieceMetadata(worktreePath, fs, func(metadata *PieceMetadata) {
+		metadata.Merged = true
+	})
 }
 
 // NewPieceID mints a piece identifier. rand.Text() is the same source the
@@ -246,6 +240,23 @@ func LockPieceMetadata(worktreePath string, fs core.FS) (func(), error) {
 		return nil, err
 	}
 	return locker.LockFile(filepath.Join(mpDir, pieceMetadataFilename+".lock"))
+}
+
+// UpdatePieceMetadata applies change to the current metadata under its lock, so
+// fields written by other processes survive. change must not take the lock.
+func UpdatePieceMetadata(worktreePath string, fs core.FS, change func(*PieceMetadata)) error {
+	unlock, err := LockPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	metadata, err := ReadPieceMetadata(worktreePath, fs)
+	if err != nil {
+		return err
+	}
+	change(metadata)
+	return WritePieceMetadata(worktreePath, *metadata, fs)
 }
 
 // UpdateHumanQuestion replaces the recorded question, or clears it when

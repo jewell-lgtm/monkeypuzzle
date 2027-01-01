@@ -115,12 +115,9 @@ func (h *Handler) Status(ctx context.Context, workDir string, in StatusInput) (S
 	if in.fromRemote() && forgeAvailable {
 		for _, rw := range reconstructParents(items, prByHead, in.MainBranch) {
 			wt := filepath.Join(piecesDir, rw.Piece)
-			meta, err := piece.ReadPieceMetadata(wt, h.deps.FS)
-			if err != nil {
-				return StackStatusResult{}, err
-			}
-			meta.Parent = rw.NewParent
-			if err := piece.WritePieceMetadata(wt, *meta, h.deps.FS); err != nil {
+			if err := piece.UpdatePieceMetadata(wt, h.deps.FS, func(meta *piece.PieceMetadata) {
+				meta.Parent = rw.NewParent
+			}); err != nil {
 				return StackStatusResult{}, err
 			}
 			result.Reconstructed = append(result.Reconstructed, rw.Piece)
@@ -722,8 +719,8 @@ func (h *Handler) Append(ctx context.Context, workDir string, in AppendInput) (A
 	if err := h.git.CreateAndCheckoutBranch(ctx, st.WorktreePath, branch); err != nil {
 		return AppendResult{}, err
 	}
-	metadata.Stack = append(metadata.Stack, piece.StackEntry{Branch: branch, Base: tip})
-	if err := piece.WritePieceMetadata(st.WorktreePath, *metadata, h.deps.FS); err != nil {
+	layers := append(metadata.Stack, piece.StackEntry{Branch: branch, Base: tip})
+	if err := h.recordStack(st.WorktreePath, layers); err != nil {
 		// Keep Git and metadata aligned when persisting the new topology fails.
 		_ = h.git.Checkout(ctx, st.WorktreePath, tip)
 		_ = h.git.BranchDelete(ctx, mainRepoRoot, branch, true)
@@ -733,6 +730,12 @@ func (h *Handler) Append(ctx context.Context, workDir string, in AppendInput) (A
 	h.emit(core.MsgSuccess, fmt.Sprintf("Appended branch %q to piece %q in %s", branch, st.PieceName, st.WorktreePath))
 	history.Record(h.deps.Output, history.Event{Event: "stack.appended", Project: piece.ProjectName(mainRepoRoot, h.deps.FS), Piece: st.PieceName, Data: map[string]any{"branch": branch, "base": tip}})
 	return AppendResult{Piece: st.PieceName, WorktreePath: st.WorktreePath, Branch: branch, Base: tip}, nil
+}
+
+func (h *Handler) recordStack(worktree string, layers []piece.StackEntry) error {
+	return piece.UpdatePieceMetadata(worktree, h.deps.FS, func(meta *piece.PieceMetadata) {
+		meta.Stack = layers
+	})
 }
 
 // Remove deletes the current managed stack tip and checks out its recorded
@@ -780,12 +783,10 @@ func (h *Handler) Remove(ctx context.Context, workDir string, in RemoveInput) (R
 		return RemoveResult{}, fmt.Errorf("branch %q has recorded PR #%d; pass --force to remove the branch layer anyway", tip.Branch, tip.PRNumber)
 	}
 
-	previous := append([]piece.StackEntry(nil), metadata.Stack...)
-	metadata.Stack = metadata.Stack[:len(metadata.Stack)-1]
-	if err := piece.WritePieceMetadata(st.WorktreePath, *metadata, h.deps.FS); err != nil {
+	if err := h.recordStack(st.WorktreePath, metadata.Stack[:len(metadata.Stack)-1]); err != nil {
 		return RemoveResult{}, fmt.Errorf("failed to update stack metadata: %w", err)
 	}
-	restore := func() { metadata.Stack = previous; _ = piece.WritePieceMetadata(st.WorktreePath, *metadata, h.deps.FS) }
+	restore := func() { _ = h.recordStack(st.WorktreePath, metadata.Stack) }
 	if err := h.git.Checkout(ctx, st.WorktreePath, tip.Base); err != nil {
 		restore()
 		return RemoveResult{}, err
@@ -849,8 +850,9 @@ func (h *Handler) Prepend(ctx context.Context, workDir string, in PrependInput) 
 	}
 
 	// Re-point the current piece onto the newly inserted piece.
-	curMeta.Parent = info.Name
-	if err := piece.WritePieceMetadata(st.WorktreePath, *curMeta, h.deps.FS); err != nil {
+	if err := piece.UpdatePieceMetadata(st.WorktreePath, h.deps.FS, func(meta *piece.PieceMetadata) {
+		meta.Parent = info.Name
+	}); err != nil {
 		return piece.PieceInfo{}, fmt.Errorf("created %q but failed to re-point %q onto it: %w", info.Name, st.PieceName, err)
 	}
 	h.emit(core.MsgSuccess, fmt.Sprintf("Inserted %q between %q and %q. Run 'mp stack sync' to restack.", info.Name, st.PieceName, grandParent))
@@ -926,8 +928,9 @@ func (h *Handler) SetParent(ctx context.Context, workDir string, in SetParentInp
 		return result, nil
 	}
 
-	meta.Parent = newParent
-	if err := piece.WritePieceMetadata(worktree, *meta, h.deps.FS); err != nil {
+	if err := piece.UpdatePieceMetadata(worktree, h.deps.FS, func(meta *piece.PieceMetadata) {
+		meta.Parent = newParent
+	}); err != nil {
 		return result, fmt.Errorf("failed to write piece metadata: %w", err)
 	}
 	h.emit(core.MsgSuccess, fmt.Sprintf("Re-parented %q: %s -> %s. Run 'mp stack sync' to restack.", pieceName, oldParent, newParent))

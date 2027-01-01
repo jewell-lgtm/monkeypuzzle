@@ -3,6 +3,7 @@ package piece_test
 import (
 	"encoding/json"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/jewell-lgtm/monkeypuzzle/internal/adapters"
@@ -80,6 +81,40 @@ func TestUpdateHumanQuestion(t *testing.T) {
 	}
 	if _, exists := fields["needs_human"]; exists {
 		t.Fatalf("cleared question still in JSON: %s", data)
+	}
+}
+
+func TestUpdatePieceMetadata_ConcurrentWritersKeepEachOthersFields(t *testing.T) {
+	fs := adapters.NewOSFS("")
+	worktree := t.TempDir()
+	const layers = 20
+	errs := make(chan error, layers+2)
+	var wg sync.WaitGroup
+	for range layers {
+		wg.Go(func() {
+			errs <- piece.UpdatePieceMetadata(worktree, fs, func(meta *piece.PieceMetadata) {
+				meta.Stack = append(meta.Stack, piece.StackEntry{Branch: "layer"})
+			})
+		})
+	}
+	wg.Go(func() { errs <- piece.MarkPieceMerged(worktree, fs) })
+	wg.Go(func() {
+		_, err := piece.UpdateHumanQuestion(worktree, fs, "Which option?")
+		errs <- err
+	})
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	meta, err := piece.ReadPieceMetadata(worktree, fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(meta.Stack) != layers || !meta.Merged || meta.NeedsHuman == nil {
+		t.Fatalf("concurrent updates lost a write: %+v", meta)
 	}
 }
 
